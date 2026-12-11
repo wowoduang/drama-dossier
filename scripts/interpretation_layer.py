@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import provenance  # noqa: E402
 from dossier_v3 import load, migrate_to_v34, save_atomic, uid, validate  # noqa: E402
 from import_checks import (  # noqa: E402
     check_identity, coverage_report, covered_fraction, curve_shape_warnings, equal_division_suspected,
@@ -606,10 +607,13 @@ def cmd_import(a: argparse.Namespace) -> None:
     data = _read_dossier(a.dossier)
     try:
         payload = loose_json_loads(Path(a.answer).read_text(encoding="utf-8-sig"))
+        state = provenance.begin(data, "interpretation", a.answer, a.prompt_file, a.allow_duplicate)
         result = import_interpretation(data, payload, a.mode, require_identity=not a.allow_missing_identity,
                                        skip_identity_check=a.skip_identity_check)
     except ValueError as exc:
         raise SystemExit(f"导入失败：{exc}")
+    import_id = provenance.finish(data, state, tool="interpretation_layer.py", model=a.model, params={"mode": a.mode},
+                                  counts={"sequences": result["sequences_added"], "audience_curve": result["curve_points_added"]})
     save_atomic(data, a.output or a.dossier)
     print(f"已导入段落 {result['sequences_added']} 个、观众曲线点 {result['curve_points_added']} 个"
           f"（模式 {result['mode']}；移除旧对象 {result['sequences_removed']}+{result['curve_points_removed']}）：{a.output or a.dossier}")
@@ -617,6 +621,7 @@ def cmd_import(a: argparse.Namespace) -> None:
         print(f"  拒收 {item['collection']}[{item['index']}]：{item['reason']}")
     for text in result["warnings"] + result["quality_warnings"]:
         print(f"  注意：{text}")
+    print(f"导入记录：{import_id}（模型 {a.model or '未记录'}）")
     print("所有导入对象均为 source=ai / UNREVIEWED；这是解读候选，不是剧情事实。")
 
 
@@ -662,6 +667,9 @@ def main() -> None:
     q.add_argument("--output", help="输出档案；默认覆盖输入")
     q.add_argument("--allow-missing-identity", action="store_true", help="允许回答没有 episode_identity（不推荐）")
     q.add_argument("--skip-identity-check", action="store_true", help="完全跳过身份校验（不推荐）")
+    q.add_argument("--model", help="产生该回答的模型（由你填写，程序不会推断）")
+    q.add_argument("--prompt-file", help="发给 AI 的提示文件（例如 prompt 子命令生成的），用于记录提示词哈希")
+    q.add_argument("--allow-duplicate", action="store_true", help="允许再次导入同一份回答（默认拒绝）")
     q.set_defaults(func=cmd_import)
     q = sub.add_parser("report", help="覆盖率、空档、段外事件与曲线形态告警")
     q.add_argument("dossier"); q.add_argument("--json", action="store_true")

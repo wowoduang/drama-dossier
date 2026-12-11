@@ -16,7 +16,7 @@ SCHEMA_VERSION = "3.5.0"
 COMPATIBLE_SCHEMA_VERSIONS = {"3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", SCHEMA_VERSION}
 TOP_LEVEL = [
     "episode", "evidence", "characters", "appearances", "scenes", "events",
-    "relations", "causal_edges", "threads", "storylines", "highlights", "media_cues", "story_arcs", "knowledge_states", "character_states", "character_state_changes", "sequences", "audience_curve", "review_history",
+    "relations", "causal_edges", "threads", "storylines", "highlights", "media_cues", "story_arcs", "knowledge_states", "character_states", "character_state_changes", "sequences", "audience_curve", "import_log", "review_history",
 ]
 ID_FIELDS = {
     "evidence": "evidence_id",
@@ -36,9 +36,10 @@ ID_FIELDS = {
     "character_state_changes": "change_id",
     "sequences": "sequence_id",
     "audience_curve": "curve_point_id",
+    "import_log": "import_id",
     "review_history": "review_id",
 }
-REVIEWABLE = tuple(k for k in ID_FIELDS if k not in {"review_history", "media_cues"})
+REVIEWABLE = tuple(k for k in ID_FIELDS if k not in {"review_history", "media_cues", "import_log"})
 VALID_REVIEW = {"UNREVIEWED", "PASS", "NEED_EVIDENCE", "INCORRECT", "DISPUTED"}
 VALID_MODALITY = {"actual", "planned", "commanded", "desired", "threatened", "hypothetical", "recalled", "imagined"}
 VALID_CERTAINTY = {"F1_DIRECT", "F2_CORROBORATED", "I1_STRONG", "I2_PLAUSIBLE", "I3_SPECULATIVE", "X_INTERPRETATION"}
@@ -95,6 +96,7 @@ def empty_dossier(episode_id: str = "E001", title: str = "", duration_sec: float
         "character_state_changes": [],
         "sequences": [],
         "audience_curve": [],
+        "import_log": [],
         "review_history": [],
     }
 
@@ -160,6 +162,7 @@ def validate(data: dict[str, Any]) -> list[str]:
     data.setdefault("character_state_changes", [])
     data.setdefault("sequences", [])
     data.setdefault("audience_curve", [])
+    data.setdefault("import_log", [])
     if data.get("schema_version") not in COMPATIBLE_SCHEMA_VERSIONS:
         errors.append(f"不支持的 schema_version: {data.get('schema_version')!r}")
     for key in TOP_LEVEL:
@@ -429,6 +432,8 @@ def validate(data: dict[str, Any]) -> list[str]:
     errors.extend(validation_errors(data))
     from interpretation_model import validation_errors as interpretation_errors
     errors.extend(interpretation_errors(data))
+    from provenance import validation_errors as provenance_errors
+    errors.extend(provenance_errors(data))
     return errors
 
 

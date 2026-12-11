@@ -273,7 +273,8 @@
       "confidence": 0.0,
       "source": "ai|manual",
       "locked": false,
-      "review_status": "UNREVIEWED"
+      "review_status": "UNREVIEWED",
+      "import_id": "IMP_xxx|省略"
     }
   ],
   "audience_curve": [
@@ -292,7 +293,26 @@
       "show_label": false,
       "source": "ai|manual",
       "locked": false,
-      "review_status": "UNREVIEWED"
+      "review_status": "UNREVIEWED",
+      "import_id": "IMP_xxx|省略"
+    }
+  ],
+  "import_log": [
+    {
+      "import_id": "IMP_xxx",
+      "imported_at": "2026-01-01T00:00:00+00:00",
+      "tool": "import_ai_review.py",
+      "kind": "ai_visual_review|interpretation",
+      "answer_file": "answer.json",
+      "answer_sha256": "64 位十六进制",
+      "prompt_file": "prompt.md|null",
+      "prompt_sha256": "64 位十六进制|null",
+      "model": "用户填写，不推断|null",
+      "params": {},
+      "counts": {
+        "events": 0
+      },
+      "note": ""
     }
   ]
 }

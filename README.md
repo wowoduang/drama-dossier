@@ -483,3 +483,14 @@ python scripts/serve_review.py                                                 #
 ```
 
 这些工具都只读、只报告，不修改档案；它们给出的是“该先看哪里”的线索，不是结论。详见 `references/film-understanding-workflow.md` 与 `references/interpretation-layer-workflow.md`。
+
+## v4.6.0 可衡量的理解
+
+```bash
+python scripts/import_ai_review.py dossier.json review.json --model "模型名" --prompt-file prompt.md   # 记录来源，重复导入会被拒绝
+python scripts/evaluate_dossier.py template --dossier dossier.json > gold.json                          # 人对照原片写标准答案
+python scripts/evaluate_dossier.py run dossier.json gold.json --by-import --out report.json             # 召回、精度下限、幻觉、台词、人物、因果、结构、审核逃逸
+python scripts/evaluate_dossier.py compare before.json after.json                                      # 两次运行对比，有退步退出码 3
+```
+
+改提示词、换模型之前先有标准答案和这些数字。精度只是下限：没匹配上的预测是“未验证”，不是“错误”。详见 `references/evaluation-guide.md`。

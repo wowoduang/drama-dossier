@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.6.0 可衡量的理解：评估基线与导入来源
+
+- 新增 `evaluate_dossier.py`：对照人工标注的标准答案，给出事件召回（含关键事件）、精度下限、确认的幻觉、疑似重复、时间误差、台词正确率、人物拆分/合并、因果召回、段落边界误差、审核逃逸率与按确定性分布；支持按导入来源分别统计、两次运行对比（有退步时退出码 3）、阈值门禁。精度明确只是下限，歧义用一次性的人工裁定文件固定，保证跨次运行可比。
+- 新增 `provenance.py` 与档案字段 `import_log`：每次导入记录工具、回答与提示词的 SHA-256、模型（由用户填写，不推断）与计数，并给本次创建的对象打 `import_id`；同一份回答重复导入会被拒绝（`--allow-duplicate` 可放行并注明）。`import_ai_review.py` 与 `interpretation_layer.py import` 新增 `--model`、`--prompt-file`、`--allow-duplicate`。
+- `import_log` 不是待审核对象，不进入审核队列、风险队列和覆盖报告。
+- 新增 `references/evaluation-guide.md`、`examples/gold.example.json` 与 `tests/test_provenance.py`、`tests/test_evaluate_dossier.py`。
+
 ## v4.5.0 理解可信度：OCR 接入、台词落地核对、风险审核队列、盲区报告、解读层审核页
 
 - `subtitle_ocr.py` 接入主流程：保持 `.subtitle.json` 列表格式不变（`query.py`/`fix_typos.py`/`relation_scan.py` 仍可读），新增旁路 `.subtitle.meta.json`；`multimodal_scan.py` 记录 `subtitle_origin`/`subtitle_stats`、给线索加 `ocr_confidence`，AI 审核提示说明字幕来自 OCR；`batch_media_scan.py` 优先找 `.subtitle.json`；cv2/numpy 改为惰性导入，纯逻辑可脱离依赖测试；依赖写入 `requirements-optional.txt`。

@@ -96,7 +96,7 @@ def build_report(data: dict[str, Any], scan: dict[str, Any] | None = None, windo
     review: dict[str, dict[str, int]] = {}
     total = passed = 0
     for collection in ID_FIELDS:
-        if collection in ("review_history", "media_cues"):
+        if collection in ("review_history", "media_cues", "import_log"):
             continue
         rows = [r for r in data.get(collection, []) if isinstance(r, dict)]
         if rows:
@@ -152,7 +152,7 @@ def build_report(data: dict[str, Any], scan: dict[str, Any] | None = None, windo
 
     return {
         "episode_id": episode.get("episode_id"), "title": episode.get("title"), "duration_sec": duration,
-        "counts": {c: len(data.get(c, [])) for c in ID_FIELDS if c not in ("review_history", "media_cues") and data.get(c)},
+        "counts": {c: len(data.get(c, [])) for c in ID_FIELDS if c not in ("review_history", "media_cues", "import_log") and data.get(c)},
         "review": review, "pass_ratio": round(passed / total, 3) if total else None,
         "evidence": {"by_type": _count(data.get("evidence", []), "type"), "by_quality": _count(data.get("evidence", []), "quality")},
         "events": {"count": len(events), "per_minute": per_minute, "by_certainty": _count(events, "certainty"),

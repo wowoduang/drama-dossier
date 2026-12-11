@@ -31,7 +31,7 @@ from dossier_v3 import ID_FIELDS, load, migrate_to_v34  # noqa: E402
 from interpretation_model import COLLECTIONS as INTERPRETATION, dependency_problems  # noqa: E402
 
 UNRESOLVED = {"UNREVIEWED", "NEED_EVIDENCE", "DISPUTED"}
-SKIP_COLLECTIONS = {"review_history", "media_cues"}
+SKIP_COLLECTIONS = {"review_history", "media_cues", "import_log"}
 P0_MIN, P1_MIN = 6.0, 3.0
 DEFAULT_SAMPLE_RATE = 0.2
 TIER_ORDER = {"P0": 0, "P1": 1, "P2": 2, "BLOCKED": 3}

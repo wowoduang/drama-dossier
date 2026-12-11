@@ -25,12 +25,12 @@ STATUSES = {"UNREVIEWED", "PASS", "NEED_EVIDENCE", "INCORRECT", "DISPUTED"}
 SEQUENCE_FIELDS = {
     "sequence_id", "start_sec", "end_sec", "title", "summary", "position", "function", "function_note",
     "primary_storyline_id", "storyline_ids", "event_ids", "evidence_ids", "key_beats",
-    "information_control", "rhythm", "confidence", "source", "locked", "review_status", "notes",
+    "information_control", "rhythm", "confidence", "source", "locked", "review_status", "notes", "import_id",
 }
 CURVE_FIELDS = {
     "curve_point_id", "time_sec", "intensity", "valence", "emotion_type", "rhythm_role", "title",
     "description", "sequence_ids", "event_ids", "importance", "show_label", "source", "locked",
-    "review_status", "notes",
+    "review_status", "notes", "import_id",
 }
 TIME_EPSILON = 0.05
 

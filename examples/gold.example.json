@@ -1,0 +1,61 @@
+{
+  "_help": "示例标准答案，对应 examples/minimal-episode.json。标准答案由人对照原片独立标注。以 _ 开头的键会被忽略。",
+  "gold_version": "1.0",
+  "episode_id": "E01",
+  "duration_sec": 120,
+  "annotator": "示例",
+  "events": [
+    {
+      "gold_id": "G1",
+      "time_sec": 1,
+      "action": "甲命令把信交给乙",
+      "actors": [
+        "甲"
+      ],
+      "quote": "把信给他",
+      "importance": "key"
+    },
+    {
+      "gold_id": "G2",
+      "time_sec": 40,
+      "action": "乙收下了那封信",
+      "actors": [
+        "乙"
+      ],
+      "importance": "normal"
+    }
+  ],
+  "characters": [
+    {
+      "name": "甲"
+    },
+    {
+      "name": "乙"
+    }
+  ],
+  "causal": [
+    {
+      "from": "G1",
+      "to": "G2",
+      "type": "CAUSES"
+    }
+  ],
+  "sequences": [
+    {
+      "start_sec": 0,
+      "end_sec": 60,
+      "title": "交信"
+    },
+    {
+      "start_sec": 60,
+      "end_sec": 120,
+      "title": "余波"
+    }
+  ],
+  "negatives": [
+    {
+      "text": "乙把信烧掉了",
+      "time_sec": 40
+    }
+  ]
+}

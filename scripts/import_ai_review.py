@@ -14,6 +14,7 @@ from dossier_v3 import (  # noqa: E402
     VALID_CERTAINTY, VALID_MODALITY, VALID_POLARITY, empty_dossier,
     load, migrate_to_v34, save_atomic, uid, validate,
 )
+import provenance  # noqa: E402
 from import_checks import check_identity  # noqa: E402
 
 
@@ -158,18 +159,27 @@ def main() -> None:
     p.add_argument("dossier")
     p.add_argument("review_json")
     p.add_argument("--output", help="输出档案；默认覆盖 dossier")
+    p.add_argument("--model", help="产生该回答的模型（由你填写，程序不会推断）")
+    p.add_argument("--prompt-file", help="发给 AI 的提示文件；用于记录提示词哈希，便于比较不同提示词的效果")
+    p.add_argument("--allow-duplicate", action="store_true", help="允许再次导入同一份回答（默认拒绝，避免产生重复事件）")
     a = p.parse_args()
     data = migrate_to_v34(load(a.dossier))
     review = json.loads(Path(a.review_json).read_text(encoding="utf-8"))
     if isinstance(review, dict) and "episode_identity" not in review and "scan_identity" not in review:
         print("提示：结果没有 scan_identity/episode_identity 回显，无法确认它属于本集；建议让 AI 原样回显扫描提示中的 scan_identity。")
+    try:
+        state = provenance.begin(data, "ai_visual_review", a.review_json, a.prompt_file, a.allow_duplicate)
+    except ValueError as exc:
+        raise SystemExit(f"导入失败：{exc}")
     counts = import_review(data, review)
+    import_id = provenance.finish(data, state, tool="import_ai_review.py", model=a.model, counts=counts)
     errors = validate(data)
     if errors:
         raise SystemExit("导入后档案校验失败：\n" + "\n".join(errors))
     out = a.output or a.dossier
     save_atomic(data, out)
     print(f"已导入视觉观察 {counts['observations']} 条、事件候选 {counts['events']} 条、场景候选 {counts['scenes']} 个：{out}")
+    print(f"导入记录：{import_id}（模型 {a.model or '未记录'}）")
     print("所有导入对象均为 UNREVIEWED；AI 输出不是已确认剧情事实。")
 
 

@@ -154,6 +154,10 @@
         },
         "notes": {
           "type": "string"
+        },
+        "import_id": {
+          "type": "string",
+          "description": "产生该对象的导入记录（import_log）"
         }
       }
     },
@@ -265,6 +269,10 @@
         },
         "notes": {
           "type": "string"
+        },
+        "import_id": {
+          "type": "string",
+          "description": "产生该对象的导入记录（import_log）"
         }
       }
     },
