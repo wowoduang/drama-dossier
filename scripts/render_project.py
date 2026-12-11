@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from ffmpeg_compat import filter_script_option
+
 
 def load_json(path: str | Path) -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
@@ -77,7 +79,7 @@ def build_command(project: dict[str, Any], video: str | Path, output: str | Path
             raise ValueError('审核版本的原片与 --video 不匹配；多源项目请用跨集渲染器')
     audio = has_audio(video)
     filter_text = build_filter(clips, audio)
-    cmd = [ffmpeg, "-hide_banner", "-y", "-i", str(video), "-filter_complex_script", "FILTER_FILE", "-map", "[outv]"]
+    cmd = [ffmpeg, "-hide_banner", "-y", "-i", str(video), filter_script_option(ffmpeg), "FILTER_FILE", "-map", "[outv]"]
     if audio:
         cmd += ["-map", "[outa]", "-c:a", "aac", "-b:a", "192k"]
     cmd += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-movflags", "+faststart", str(output)]
@@ -106,7 +108,7 @@ def main() -> None:
 
     cmd, filter_text = build_command(project, video, a.output, a.crf, a.preset)
     if a.dry_run:
-        print("# filter_complex_script")
+        print("# filtergraph script")
         print(filter_text)
         print("# command")
         print(" ".join(cmd))
