@@ -8,6 +8,9 @@ import argparse, hashlib, json, math, shutil, subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from dialogue_density import prompt_note, scan_profile
+from segment_boundaries import edge_notes, fixed_segments, plan_segments
+
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def read(path): return json.loads(Path(path).read_text(encoding='utf-8'))
@@ -22,18 +25,15 @@ def digest(path):
     return h.hexdigest()
 
 
-def init_session(scan_path, folder, segment_sec=300):
+def init_session(scan_path, folder, segment_sec=300, snap=True, snap_window=None):
     scan_path=Path(scan_path).resolve(); scan=read(scan_path)
     duration=scan.get('media',{}).get('duration_sec')
     if type(duration) not in (int,float) or not math.isfinite(duration) or duration<=0: raise ValueError('扫描结果缺少有效影片时长')
     if type(segment_sec) not in (int,float) or not math.isfinite(segment_sec) or segment_sec<=0: raise ValueError('分段时长必须为正数')
+    if snap: segments,segmentation=plan_segments(duration,segment_sec,scan.get('cues',[]),snap_window)
+    else: segments,segmentation=fixed_segments(duration,segment_sec),{'mode':'fixed','reason':'已关闭边界吸附','boundaries':[],'warnings':[]}
     folder=Path(folder); folder.mkdir(parents=True,exist_ok=False)
-    segments=[]; start=0.0
-    while start<duration:
-        end=min(float(duration),start+segment_sec)
-        segments.append({'segment_id':f'S{len(segments)+1:04d}','start_sec':start,'end_sec':end})
-        start=end
-    meta={'version':'1.0','scan_path':str(scan_path),'scan_sha256':digest(scan_path),'duration_sec':duration,'segments':segments,'created_at':now()}
+    meta={'version':'1.0','scan_path':str(scan_path),'scan_sha256':digest(scan_path),'duration_sec':duration,'segments':segments,'segmentation':segmentation,'created_at':now()}
     save_json(folder/'session.json',meta)
     save_new(folder/'material-review.txt','请核对字幕/ASR、联系表和片源是否正确。审核是可选步骤；跳过不等于资料已审核。\n')
     return meta
@@ -60,11 +60,15 @@ def make_prompt(folder, segment_id, output):
     a,b=segment['start_sec'],segment['end_sec']
     cues=[c for c in scan.get('cues',[]) if c.get('start_sec',c.get('time_sec',-1)) < b and c.get('end_sec',c.get('time_sec',-1)) >= a]
     frames=[f for f in scan.get('frame_manifest',[]) if a<=f.get('time_sec',-1)<b]
-    material={'segment':segment,'subtitle_source':scan.get('subtitle_source'),'frame_manifest':frames,'cues':cues}
+    profile=scan_profile(scan,a,b)
+    index=[x['segment_id'] for x in meta['segments']].index(segment_id)
+    notes=edge_notes(meta.get('segmentation'),index,len(meta['segments']))
+    material={'segment':segment,'subtitle_source':scan.get('subtitle_source'),'dialogue_profile':profile,'frame_manifest':frames,'cues':cues}
     prompt=('请理解指定时段的影片。字幕、采样帧只是定位线索；请结合提供的连续原片或片段。'
             '若未收到视频/画面，请明确说明无法确认的内容；不能凭字幕推断身份、动作或因果。'
             '输出时间线、可辨识人物、事件、对话、关系、疑点、证据时间及未覆盖画面。不要编造。\n'
-            '请在使用本提示时另行提供相关连续原片、联系表和完整字幕；本程序不会自动上传。\n\n'
+            '请在使用本提示时另行提供相关连续原片、联系表和完整字幕；本程序不会自动上传。\n'
+            +prompt_note(profile)+'\n'+''.join(n+'\n' for n in notes)+'\n'
             +json.dumps(material,ensure_ascii=False,indent=2)+'\n')
     save_new(output,prompt)
 
@@ -106,7 +110,7 @@ def prepare_segment(folder,segment_id,output,include_video=False):
     if include_video:
         cmd=[shutil.which('ffmpeg'),'-hide_banner','-loglevel','error','-nostdin','-ss',str(a),'-i',str(video),'-t',str(b-a),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac',str(out/'segment.mp4')]
         subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-    manifest={'segment':segment,'video_file':'segment.mp4' if include_video else None,'video_start_offset_sec':a,'frames':copied,'missing_frames':missing,'subtitle_source':scan.get('subtitle_source'),'source_hash_verified':bool(include_video and expected),'note':'视频时间需加上 video_start_offset_sec 才对应原片时间；若未验证原片哈希需人工确认版本。'}
+    manifest={'segment':segment,'dialogue_profile':scan_profile(scan,a,b),'video_file':'segment.mp4' if include_video else None,'video_start_offset_sec':a,'frames':copied,'missing_frames':missing,'subtitle_source':scan.get('subtitle_source'),'source_hash_verified':bool(include_video and expected),'note':'视频时间需加上 video_start_offset_sec 才对应原片时间；若未验证原片哈希需人工确认版本。'}
     save_json(out/'manifest.json',manifest)
     return manifest
 
@@ -137,13 +141,13 @@ def followup_prompt(folder,segment_id,question,output):
 
 
 def status(folder):
-    folder,meta,_=load_session(folder); rows=[]
+    folder,meta,scan=load_session(folder); rows=[]
     for segment in meta['segments']:
         rounds=sorted((folder/'segments'/segment['segment_id']).glob('round-*.json'))
         reviews=sorted((folder/'segments'/segment['segment_id']).glob('review-*.json'))
         review=read(reviews[-1]) if reviews else None
         current=read(rounds[-1]) if rounds else None
-        rows.append({**segment,'rounds':len(rounds),'has_ai_result':bool(rounds),'satisfied':bool(review and current and review['round']==current['round'] and review['satisfied'])})
+        rows.append({**segment,'dialogue_class':scan_profile(scan,segment['start_sec'],segment['end_sec'])['class'],'rounds':len(rounds),'has_ai_result':bool(rounds),'satisfied':bool(review and current and review['round']==current['round'] and review['satisfied'])})
     final_rounds=sorted((folder/'segments'/'FILM').glob('round-*.json'))
     final_reviews=sorted((folder/'segments'/'FILM').glob('review-*.json'))
     final=read(final_rounds[-1]) if final_rounds else None
@@ -186,7 +190,7 @@ def synthesis_prompt(folder, output):
 
 def main():
     p=argparse.ArgumentParser(description='影片理解材料可选审核、AI 分段理解与多轮反馈（手动交换 AI 结果）'); sub=p.add_subparsers(dest='cmd',required=True)
-    q=sub.add_parser('init');q.add_argument('scan');q.add_argument('folder');q.add_argument('--segment-sec',type=float,default=300)
+    q=sub.add_parser('init');q.add_argument('scan');q.add_argument('folder');q.add_argument('--segment-sec',type=float,default=300);q.add_argument('--no-snap',action='store_true',help='关闭按对白间隙/静音/镜头切换吸附，使用等长分段');q.add_argument('--snap-window',type=float,help='吸附窗口秒数；默认 min(60, 分段时长的20%%)')
     q=sub.add_parser('materials');q.add_argument('folder');q.add_argument('--choice',required=True,choices=['reviewed','skipped']);q.add_argument('--note',default='')
     q=sub.add_parser('prompt');q.add_argument('folder');q.add_argument('segment_id');q.add_argument('output')
     q=sub.add_parser('prepare');q.add_argument('folder');q.add_argument('segment_id');q.add_argument('output');q.add_argument('--include-video',action='store_true')
@@ -198,7 +202,7 @@ def main():
     q=sub.add_parser('synthesis-prompt');q.add_argument('folder');q.add_argument('output')
     a=p.parse_args()
     try:
-        if a.cmd=='init': result=init_session(a.scan,a.folder,a.segment_sec)
+        if a.cmd=='init': result=init_session(a.scan,a.folder,a.segment_sec,not a.no_snap,a.snap_window)
         elif a.cmd=='materials': result=material_decision(a.folder,a.choice,a.note)
         elif a.cmd=='prompt': result=make_prompt(a.folder,a.segment_id,a.output)
         elif a.cmd=='prepare': result=prepare_segment(a.folder,a.segment_id,a.output,a.include_video)

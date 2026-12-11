@@ -458,3 +458,14 @@ python scripts/interpretation_layer.py report episode.dossier.json
 ```
 
 导入时会核对回答回显的 `episode_identity`（集号、片源版本、时长），逐条拒收引用了不存在事件或字段越界的条目，并对机械等分、只看了部分材料、曲线单调上升等情况给出告警。`multimodal_scan.py` 会检查字幕是否明显长于影片（疑似拉错版本）。详见 `references/interpretation-layer-workflow.md`。
+
+## v4.4.1 影片理解：分段边界吸附与对白密度
+
+`film_understanding.py init` 现在默认把等长分段的切点吸附到字幕停顿、低能量音频或镜头切换处，避免一句对白被切成两半；没有可用线索时与旧版一致，也可用 `--no-snap` 关闭。每段的提示和进度会附带对白密度档案（对白为主/并重/画面为主/无法判断），没有字幕时明确标为“无法判断”而不是“画面为主”。
+
+```bash
+python scripts/segment_boundaries.py work/episode.multimodal.json --segment-sec 300   # 预览边界
+python scripts/dialogue_density.py work/episode.multimodal.json --window 60           # 对白密度时间线
+```
+
+详见 `references/film-understanding-workflow.md`。

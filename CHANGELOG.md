@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.4.1 影片理解：分段边界吸附与对白密度
+
+- 新增 `segment_boundaries.py`：`film_understanding.py init` 默认把等长分段的切点在小窗口内吸附到字幕停顿、低能量音频或镜头切换处，尽量避免切在一句对白中间；吸附计划记录在 `session.json` 的 `segmentation`；`--no-snap` 回到等长分段；没有任何线索时与旧版结果完全一致；最后一段过短时并入前一段（仅吸附模式）。
+- 新增 `dialogue_density.py`：按窗口统计字幕/转录的字当量与在屏占比，分为对白为主/并重/画面为主/无法判断；没有字幕或字幕提前结束时判为“无法判断”，不会当成“画面为主”。
+- `prompt`、`prepare`、`status` 带上每段的对白密度档案，并按类别给 AI 不同的取证提示；边界无法避开对白时，相邻两段提示各加一句提醒。
+- 新增 `tests/test_segment_boundaries.py`、`tests/test_dialogue_density.py`。
+
 ## v4.4.0 解读层：结构段落与观众体验曲线
 
 - 新增可选集合 `sequences`（结构段落）与 `audience_curve`（观众体验曲线），明确为解读而非事实：必须引用已有事件，不得修改事实，且不能先于所依赖的事实通过审核；`add_review` 在改动数据前拒绝，`validate` 同步校验。
