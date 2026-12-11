@@ -194,6 +194,20 @@ def srt_text(subs: list[dict[str, Any]]) -> str:
     return "".join(f"{i}\n{fmt_ts(r['start'])} --> {fmt_ts(r['end'])}\n{r['text']}\n\n" for i, r in enumerate(subs, 1))
 
 
+def rec_text_score(item: Any) -> tuple[str, float]:
+    """rapidocr 的 rec 输出在不同版本里有两种形状：[text, score] 与 [box, text, score]。
+
+    只按位置硬取会在版本变化时把文字当成分数。这里两种都认：三元取中间，
+    二元取第一个，分数一律转 float，转换失败就当没认出来。
+    """
+    try:
+        if len(item) >= 3:
+            return str(item[1]).strip(), float(item[2])
+        return str(item[0]).strip(), float(item[1])
+    except (TypeError, ValueError, IndexError):
+        return "", 0.0
+
+
 def extract(video: str, engine: Callable[..., Any], *, mode: str = "rec", fps: float = 2.0, sub_ratio: float = 0.20,
             side_margin: float = 0.07, white_thresh: int = 200, min_row_h: int = 12, max_row_h: int = 110,
             min_conf: float = 0.55, min_len: int = 2, start: float | None = None, end: float | None = None,
@@ -239,8 +253,9 @@ def extract(video: str, engine: Callable[..., Any], *, mode: str = "rec", fps: f
                 r, _ = engine(crop, use_det=False, use_cls=False, use_rec=True)
                 calls += 1
                 # 置信度必须过滤：画面里的牌匾、幌子也会被认出来，那些置信度通常 <0.4
-                if r and len(r[0][0]) >= min_len and float(r[0][1]) >= min_conf:
-                    tracker.take(t, r[0][0].strip(), float(r[0][1]))
+                text, conf = rec_text_score(r[0]) if r else ("", 0.0)
+                if len(text) >= min_len and conf >= min_conf:
+                    tracker.take(t, text, conf)
                 else:
                     tracker.close()
         else:
