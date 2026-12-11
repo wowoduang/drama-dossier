@@ -80,8 +80,20 @@ python scripts/interpretation_layer.py check-subtitle subtitle.srt --duration 27
 
 `multimodal_scan.py` 生成的 AI 审核提示现在要求回答原样回显 `scan_identity`（视频文件名与时长）。`import_ai_review.py` 在回答带有 `scan_identity` 或 `episode_identity` 时核对其与当前档案是否一致，不一致则拒绝；没有回显的旧回答仍可导入，但会提示。
 
+## 网页审核页
+
+```bash
+python scripts/serve_review.py        # 然后打开 /web/interpretation.html
+```
+
+载入含 `sequences` / `audience_curve` 的档案：上方是结构段落条，下方是观众体验强度曲线，颜色表示审核状态；点击任一段落或曲线点会跳到原片对应时间，并列出它所依据的事件（含原句、确定性、审核状态）。
+
+- 审核规则与命令行一致（`web/interpretation-review.js` 与 `add_review` 有契约测试）：PASS 必须填审核者、所依据的事件已 PASS、曲线点所引用的段落已 PASS；网页额外要求勾选"已回看连续原片"。依赖未满足时页面直接列出缺什么。
+- 可以直接修改标题、总结、枚举字段、强度和情绪方向；只提交被改动的字段，改动后对象视为人工成果（`source=manual`），不会被 AI 重新导入覆盖。事件引用、审核状态、来源、ID 等字段不允许在页面里改。
+- 数据只在浏览器里处理，导出的是档案副本；页面不联网。
+
 ## 边界
 
 - 解读层只是候选；是否可用于剪辑或后续文案由人工审核决定。
-- 本版没有为解读层新增网页审核界面，审核使用 `dossier_v3.py review` 与 `queue`。
+- 审核既可用 `dossier_v3.py review` / `queue`，也可用网页工作台（见下）。
 - `schema_version` 未提升：两个集合是可选的，旧档案无需迁移即可通过校验。

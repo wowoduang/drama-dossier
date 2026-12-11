@@ -469,3 +469,17 @@ python scripts/dialogue_density.py work/episode.multimodal.json --window 60     
 ```
 
 详见 `references/film-understanding-workflow.md`。
+
+## v4.5.0 理解可信度
+
+在已有的事实层与解读层之上，补上“怎么知道理解得对、还缺什么”：
+
+```bash
+python scripts/subtitle_ocr.py episode.mp4                                     # 硬字幕 OCR，比语音转录准；接 multimodal_scan --subtitle
+python scripts/quote_grounding.py dossier.json --scan scan.json                # 事件里的原句真的在字幕里吗
+python scripts/review_priority.py dossier.json                                 # 先审哪些：P0/P1/P2/BLOCKED
+python scripts/understanding_report.py dossier.json --scan scan.json           # 哪些时间段没人覆盖，是漏了对白还是漏了画面
+python scripts/serve_review.py                                                 # 网页：/web/interpretation.html 审核结构段落与观众曲线
+```
+
+这些工具都只读、只报告，不修改档案；它们给出的是“该先看哪里”的线索，不是结论。详见 `references/film-understanding-workflow.md` 与 `references/interpretation-layer-workflow.md`。

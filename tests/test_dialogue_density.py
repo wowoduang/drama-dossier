@@ -112,6 +112,17 @@ class SegmentProfileTest(unittest.TestCase):
         # a segment after the last line but close to the end of the video is still judged
         self.assertTrue(dd.segment_profile(rows, 40, 60, 60)["available"])
 
+    def test_a_stretch_straddling_the_end_of_the_text_track(self):
+        rows = rows_of(line(100, 140), line(150, 195))  # text stops at 195 s of a 600 s video
+        mostly_beyond = dd.segment_profile(rows, 180, 240, 600)
+        self.assertEqual(mostly_beyond["class"], "unknown")   # 15 s of 60 s covered: silence here means missing text
+        mostly_covered = dd.segment_profile(rows, 150, 210, 600)
+        self.assertTrue(mostly_covered["available"])
+        self.assertEqual(mostly_covered["judged_through_sec"], 195.0)  # judged on the 45 s the track covers, not the full 60 s
+        self.assertGreater(mostly_covered["speech_ratio"], 0.9)
+        self.assertNotIn("judged_through_sec", dd.segment_profile(rows, 100, 190, 600))  # fully inside the track
+        self.assertNotIn("judged_through_sec", dd.segment_profile(rows, 150, 210, 230))  # video ends soon after: not truncated
+
     def test_quiet_windows(self):
         rows = rows_of(line(0, 10), line(40, 50))
         profile = dd.segment_profile(rows, 0, 60, 60)

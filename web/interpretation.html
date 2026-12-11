@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>结构层与观众体验曲线审核</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#111720;color:#edf2f8;font:15px/1.6 system-ui}header,main{max-width:1300px;margin:auto;padding:20px}h1{margin:0;font-size:24px}h2{margin:.2em 0}button,input,select{font:inherit;padding:8px;background:#202a38;color:inherit;border:1px solid #41516a;border-radius:6px}button,label{cursor:pointer}textarea{width:100%;min-height:70px;background:#121925;color:inherit;padding:10px;font:inherit;border:1px solid #41516a;border-radius:6px}nav{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:18px}.panel{padding:16px;background:#1b2431;border:1px solid #334257;border-radius:10px}.item{display:block;text-align:left;width:100%;margin-bottom:8px}.muted{color:#a9b6c9}video{width:100%;max-height:300px;background:#080b11}.field{margin:12px 0}.tag{color:#a8caff}.selected{border-color:#8bb8ff}.warn{color:#f0c060}table{width:100%;border-collapse:collapse}td,th{padding:4px 8px;border-bottom:1px solid #334257;text-align:left;vertical-align:top}svg{width:100%;height:auto;display:block;background:#121925;border-radius:8px}svg [data-id]{cursor:pointer}.legend span{margin-right:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+<header><h1>结构层与观众体验曲线</h1><p class="muted">这是解读，不是剧情事实：它们引用事实，审核通过前所依赖的事件必须已经通过。修改内容后对象视为人工成果，不会被 AI 重新导入覆盖。</p>
+<nav><label>载入单集 dossier <input id="file" type="file" accept=".json"></label><label>加载本地原片 <input id="videoFile" type="file" accept="video/*"></label><button id="export" disabled>导出审核档案副本</button></nav>
+<p id="meta">请载入含 sequences / audience_curve 的档案（由 interpretation_layer.py import 生成）。</p></header>
+<main>
+<section class="panel"><div id="timeline" class="muted">载入档案后显示时间轴：上方为结构段落，下方为观众体验强度曲线。</div>
+<p class="legend muted" id="legend"></p></section>
+<div class="grid"><section class="panel"><nav><select id="collection"><option value="sequences">结构段落</option><option value="audience_curve">观众曲线点</option></select><select id="filter"><option value="ALL">全部状态</option><option>UNREVIEWED</option><option>PASS</option><option>NEED_EVIDENCE</option><option>INCORRECT</option><option>DISPUTED</option></select></nav><div id="list"></div></section>
+<section class="panel"><video id="video" controls></video><div id="detail">选择左侧记录或点击时间轴。</div></section></div></main>
+<script src="interpretation-review.js"></script><script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),R=InterpretationReview;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS={PASS:'#4cc38a',UNREVIEWED:'#8da2c0',NEED_EVIDENCE:'#e5b84b',DISPUTED:'#e08a4b',INCORRECT:'#e0645c'};
+const LABELS={position:'结构位置',function:'段落功能',emotion_type:'情绪类型',rhythm_role:'节奏角色',importance:'重要性'};
+const TEXTAREAS=['summary','description','information_control','rhythm','notes','function_note'];
+let data=null,selected=null,videoURL=null,dirty=false;
+const col=()=>$('collection').value,idOf=o=>o[R.fields[col()]],st=o=>o.review_status||'UNREVIEWED';
+const mmss=t=>{t=Math.max(0,Math.floor(Number(t)||0));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const duration=()=>Number(data&&data.episode&&data.episode.duration_sec)||0;
+const find=()=>(data[col()]||[]).find(o=>idOf(o)===selected);
+const seek=t=>{if(videoURL&&Number.isFinite(t))$('video').currentTime=t};
+function drawTimeline(){
+ const W=1000,H=250,d=duration();
+ if(!d){$('timeline').textContent='档案缺少有效的 episode.duration_sec，无法绘制时间轴。';return}
+ const top=70,CH=H-80,PAD=12,seqs=R.sequenceLayout(data.sequences||[],d,W),cur=R.curveLayout(data.audience_curve||[],d,W,CH,PAD);
+ let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="结构段落与观众体验曲线">`;
+ for(const g of [0,25,50,75,100]){const y=(top+PAD+(1-g/100)*(CH-2*PAD)).toFixed(2);svg+=`<line x1="12" x2="${W-12}" y1="${y}" y2="${y}" stroke="#2a384c"/><text x="${W-10}" y="${y-3}" fill="#6f7f96" font-size="10" text-anchor="end">${g}</text>`}
+ for(const s of seqs){const on=col()==='sequences'&&s.id===selected;svg+=`<g data-col="sequences" data-id="${esc(s.id)}"><rect x="${s.x}" y="10" width="${s.w}" height="44" rx="4" fill="${COLORS[s.status]}" opacity="${on?1:.55}" stroke="${on?'#fff':'#0e131b'}" stroke-width="${on?2:1}"/><title>${esc(s.title)}（${esc(s.status)}）</title></g>`}
+ if(cur.dots.length)svg+=`<path d="${cur.dots.map((p,i)=>(i?'L':'M')+p.x+' '+(+p.y+top).toFixed(2)).join(' ')}" fill="none" stroke="#6ea8ff" stroke-width="2"/>`;
+ for(const p of cur.dots){const on=col()==='audience_curve'&&p.id===selected,r=p.importance==='peak'?8:p.importance==='key'?6:4;svg+=`<circle data-col="audience_curve" data-id="${esc(p.id)}" cx="${p.x}" cy="${(+p.y+top).toFixed(2)}" r="${r}" fill="${COLORS[p.status]}" stroke="${on?'#fff':'#0e131b'}" stroke-width="${on?3:1}"/>`}
+ $('timeline').innerHTML=svg+'</svg>';
+ for(const el of $('timeline').querySelectorAll('[data-id]'))el.onclick=()=>pick(el.dataset.col,el.dataset.id);
+}
+function pick(c,id){$('collection').value=c;selected=id;render();const o=find();if(o)seek(o.start_sec??o.time_sec)}
+function renderList(){
+ const f=$('filter').value,rows=(data[col()]||[]).filter(o=>f==='ALL'||st(o)===f);
+ $('list').innerHTML=rows.map(o=>`<button class="item ${idOf(o)===selected?'selected':''}" data-id="${esc(idOf(o))}"><b>${esc(o.title)}</b><br><span class="muted">${col()==='sequences'?mmss(o.start_sec)+'–'+mmss(o.end_sec):mmss(o.time_sec)+' · 强度 '+esc(o.intensity)}</span> · <span class="tag">${esc(st(o))}</span> · ${esc(o.source||'manual')}${o.locked?' · 锁定':''}</button>`).join('')||'<p class="muted">没有匹配的记录。</p>';
+ for(const el of $('list').querySelectorAll('[data-id]'))el.onclick=()=>pick(col(),el.dataset.id);
+}
+function editor(o){
+ return R.EDITABLE[col()].map(k=>{const v=o[k];
+  if(R.ENUMS[k])return `<div class="field"><label>${LABELS[k]} <select data-edit="${k}">${k==='importance'?'':'<option value="">（空）</option>'}${R.ENUMS[k].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div>`;
+  if(k==='intensity'||k==='valence')return `<div class="field"><label>${k==='intensity'?'强度 0-100':'情绪方向 -100~100'} <input data-edit="${k}" type="number" step="1" value="${esc(v??'')}"></label></div>`;
+  if(TEXTAREAS.includes(k))return `<div class="field"><label>${k}<textarea data-edit="${k}">${esc(v??'')}</textarea></label></div>`;
+  return `<div class="field"><label>${k} <input data-edit="${k}" value="${esc(v??'')}"></label></div>`}).join('')}
+function collectPatch(o){
+ const patch={};
+ for(const el of $('detail').querySelectorAll('[data-edit]')){const k=el.dataset.edit;let v=el.value;
+  if(k==='intensity'||k==='valence'){if(v==='')continue;v=Number(v)}else if(R.ENUMS[k]&&k!=='importance'&&v==='')v=null;
+  const old=o[k]===undefined?(typeof v==='string'?'':null):o[k];
+  if(v!==old)patch[k]=v}
+ return patch}
+function renderDetail(){
+ const o=find();if(!o){$('detail').textContent='选择左侧记录或点击时间轴。';return}
+ const snap=R.snapshot(data,o,col()),problems=R.dependencyProblems(data,o,col());
+ const head=col()==='sequences'?`${mmss(o.start_sec)}–${mmss(o.end_sec)} · ${esc(o.position||'—')} / ${esc(o.function||'—')}`:`${mmss(o.time_sec)} · 强度 ${esc(o.intensity)} · 情绪方向 ${esc(o.valence??'—')} · ${esc(o.emotion_type)} / ${esc(o.rhythm_role||'—')}`;
+ const beats=(o.key_beats||[]).map(b=>`<li><a href="#" data-seek="${esc(b.time_sec)}">${mmss(b.time_sec)}</a> ${esc(b.text)} ${b.event_id?'<span class="muted">'+esc(b.event_id)+'</span>':''}</li>`).join('');
+ const events=snap.events.map(e=>`<tr><td>${esc(e.event_id)}</td><td><a href="#" data-seek="${esc(e.playback_time)}">${mmss(e.playback_time)}</a></td><td>${esc(e.action)}${e.quote?'<br><span class="muted">“'+esc(e.quote)+'”</span>':''}</td><td>${esc(e.certainty)}<br><span class="tag">${esc(st(e))}</span></td></tr>`).join('');
+ $('detail').innerHTML=`<h2>${esc(o.title)}</h2><p class="muted">${head}</p><p>来源 <b>${esc(o.source||'manual')}</b>${o.locked?' · 已锁定':''} · 当前状态 <span class="tag">${esc(st(o))}</span>${o.confidence!=null?' · AI 自报置信度 '+esc(o.confidence)+'（仅供参考）':''}</p>`
+  +(o.summary?`<p>${esc(o.summary)}</p>`:'')+(o.description?`<p>${esc(o.description)}</p>`:'')
+  +(o.information_control?`<p><b>信息释放</b> ${esc(o.information_control)}</p>`:'')+(o.rhythm?`<p><b>节奏</b> ${esc(o.rhythm)}</p>`:'')
+  +(beats?`<h3>关键节拍</h3><ul>${beats}</ul>`:'')
+  +`<h3>所依据的事件</h3>${events?`<table><tr><th>ID</th><th>时间</th><th>动作 / 原句</th><th>确定性 / 状态</th></tr>${events}</table>`:'<p class="warn">没有引用任何事件：无法核证，也不能 PASS。</p>'}`
+  +(problems.length&&st(o)!=='PASS'?`<p class="warn">要 PASS 需先解决：${problems.map(esc).join('；')}</p>`:'')
+  +`<h3>修改（可选）</h3><p class="muted">保存时只提交被改动的字段；改动后该对象视为人工成果。</p>${editor(o)}`
+  +`<h3>审核</h3><div class="field"><select id="status">${R.STATUSES.map(s=>`<option>${s}</option>`).join('')}</select></div><div class="field"><textarea id="reason" placeholder="审核理由（必填）"></textarea></div><div class="field"><input id="reviewer" placeholder="审核者（PASS 必填）"></div><label class="field"><input id="checked" type="checkbox"> 已回看连续原片和所引用的事件（PASS 必须勾选）</label><div class="field"><button id="save">保存审核</button></div>`;
+ for(const a of $('detail').querySelectorAll('[data-seek]'))a.onclick=ev=>{ev.preventDefault();seek(Number(a.dataset.seek))};
+ $('save').onclick=()=>{try{const patch=collectPatch(o);data=R.review(data,col(),selected,$('status').value,$('reason').value,$('reviewer').value,$('checked').checked,patch);dirty=true;$('export').disabled=false;render()}catch(err){alert(err.message)}};
+}
+function render(){if(!data)return;const s=data.sequences||[],c=data.audience_curve||[],count=l=>l.filter(o=>st(o)==='PASS').length;
+ $('legend').innerHTML=Object.entries(COLORS).map(([k,v])=>`<span><i class="dot" style="background:${v}"></i>${k}</span>`).join('');
+ $('meta').textContent=`${data.episode.episode_id||''} ${data.episode.title||''} · 时长 ${mmss(duration())} · 段落 ${s.length}（已通过 ${count(s)}）· 曲线点 ${c.length}（已通过 ${count(c)}）`;
+ drawTimeline();renderList();renderDetail()}
+$('file').onchange=async e=>{if(dirty&&!confirm('尚未导出当前审核，仍然载入另一份档案？'))return;
+ try{const parsed=JSON.parse(await e.target.files[0].text());if(!parsed.episode||!Array.isArray(parsed.review_history))throw Error('需要完整 dossier 档案');
+  for(const k of Object.keys(R.fields))if(!Array.isArray(parsed[k]||[]))throw Error(k+' 必须是数组');
+  parsed.sequences=parsed.sequences||[];parsed.audience_curve=parsed.audience_curve||[];data=parsed;selected=null;dirty=false;$('export').disabled=true;render()}catch(err){alert('无法载入：'+err.message)}};
+$('collection').onchange=()=>{selected=null;render()};$('filter').onchange=render;
+$('videoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(f);$('video').src=videoURL};
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='episode.interpretation.reviewed.json';a.click();URL.revokeObjectURL(url);dirty=false};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+})();
+</script></html>

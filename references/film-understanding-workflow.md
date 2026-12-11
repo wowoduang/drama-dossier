@@ -91,3 +91,61 @@ python scripts/dialogue_density.py work/episode.multimodal.json --window 60
 `prompt`、`prepare` 与 `status` 会自动带上每段的密度档案（含安静窗口，即 ≥ 8 秒没有文字的区间）。
 
 重要限制：这衡量的是**文本轨道**，不是画面信息量，也不是真实的说话量。硬字幕若没有转录/OCR 成文本，不会出现在统计里；字幕缺失或提前结束时统一判为“无法判断”，不会被当成“画面为主”。阈值是未经真实影片校准的经验默认值，写在 `dialogue_density.py` 顶部的常量里，可按片源调整。
+
+
+## 硬字幕 OCR 接入主流程
+
+古装、方言、多人抢话的片子，语音转录常常错得没法当证据，而画面上烧着的官方字幕是准确的。`subtitle_ocr.py` 从画面逐帧识别硬字幕：
+
+```bash
+pip install -r requirements-optional.txt                       # numpy、opencv-python-headless、rapidocr-onnxruntime
+python scripts/subtitle_ocr.py episode.mp4 --out-dir work/subs   # 白字字幕用默认 rec 模式；黄字/双行用 --mode det
+python scripts/multimodal_scan.py episode.mp4 --subtitle work/subs/episode.subtitle.json
+```
+
+- 输出 `<视频名>.subtitle.json`（`[{start,end,text,conf}]` 列表，格式不变，`query.py`、`fix_typos.py`、`relation_scan.py` 继续读它）、`.subtitle.srt`，以及新增的旁路文件 `.subtitle.meta.json`（来源、引擎、参数、覆盖率、低置信度条数）。
+- 扫描结果记录 `subtitle_origin=hard_subtitle_ocr`、`subtitle_stats`，每条 `transcript_segment` 线索带 `ocr_confidence`；AI 审核提示会明确说明字幕来自 OCR、可能错认形近字，关键台词要对照原帧。
+- `batch_media_scan.py` 会优先找 `<视频名>.subtitle.json`。
+- 覆盖率低于 15% 时命令行会警告：可能这部片没有硬字幕，或需要调整 `--sub-ratio`、`--white-thresh`、`--mode det`。
+- 纯逻辑（合并、统计、写文件）不依赖 cv2/numpy，可在没装依赖的环境里导入和测试。
+
+OCR 也会错认形近字（旨/冒、敕/教）。它比语音转录准得多，但仍然是识别结果，不是已核实的原话。
+
+## 台词落地核对
+
+AI 写入事件的 `quote` 此前没有任何环节核对它是否真的出现过。
+
+```bash
+python scripts/quote_grounding.py episode.dossier.json --scan work/episode.multimodal.json
+python scripts/quote_grounding.py episode.dossier.json --subtitle work/subs/episode.subtitle.json --json > grounding.json
+```
+
+对事件和人物状态里的每条原句，在字幕/转录/OCR 文本中（默认容许 ±8 秒）查找：`GROUNDED`（原样出现）、`FUZZY`（近似，可能是 OCR/ASR 错字或转述）、`MISTIMED`（别处能找到，附实际时间和偏差）、`NOT_FOUND`、`NO_TRACK`（没有文本轨，不判断）、`TOO_SHORT`。**已 PASS 却找不到支撑的台词排在最前**，因为那是人签过字的。
+
+只报告，不改档案；`--strict` 在存在 `NOT_FOUND`/`MISTIMED` 时退出码为 2。`NOT_FOUND` 不等于一定错：台词可能没有字幕，或是画面文字。
+
+## 风险分级审核队列
+
+```bash
+python scripts/review_priority.py episode.dossier.json [--grounding grounding.json] [--tier P0] [--sample-rate 0.2]
+```
+
+只用结构信号给未解决的对象排序，不靠关键词猜“死亡”“反转”：没有证据（+3）、证据质量全是 low 或只有 ASR/推断、确定性等级（I2/I3/X）、非 actual 模态、身份未确认的人物、被多少对象引用、**已通过审核的对象依赖它**（+2）、处在多少条强因果边上、台词核对失败。
+
+分级：`P0` ≥ 6 必须审；`P1` ≥ 3 应当审；`P2` 低风险，按对象 ID 与集号做可复现抽样（默认 20%）进入抽检；`BLOCKED` 是暂时不能 PASS 的解读对象，并写明原因。把它与 `quote_grounding.py --json` 的结果结合，台词核对失败的对象会被提到前面。
+
+## 理解覆盖度报告
+
+```bash
+python scripts/understanding_report.py episode.dossier.json --scan work/episode.multimodal.json
+```
+
+回答“这一集的档案还薄在哪里”：
+
+- **盲区**：连续 ≥ 120 秒没有任何事件的区间，并结合对白密度区分：字幕里有大量对白却没有事件（很可能漏记了对白事件）、以画面为主且没有事件（画面事件需要视觉审核）、无法判断（没有字幕或字幕提前结束）。
+- 没被任何对象引用的人物、没有事件的场景和剧情线、不在任何因果边上的事件、没有证据的事件。
+- 审核通过比例、证据与确定性分布、结构段落的时间轴覆盖。
+
+这些是继续查看的线索，不是结论：安静的区间也可能确实没有事件。
+
+对白密度对跨越字幕轨末尾的区间也做了处理：窗口大部分落在字幕轨之外时判为“无法判断”，否则只按字幕轨覆盖的那部分判断，不会把缺失的字幕当成安静的画面。

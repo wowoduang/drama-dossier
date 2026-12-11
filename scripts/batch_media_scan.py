@@ -24,6 +24,14 @@ def slug(path:Path,root:Path)->str:
 def atomic_json(path:Path,obj):
     path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix(path.suffix+'.tmp')
     tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); tmp.replace(path)
+SUBTITLE_SUFFIXES=('.subtitle.json','.subtitle.srt','.srt','.vtt','.json')
+def find_subtitle(subroot,stem):
+    """First existing subtitle for a video; subtitle_ocr.py output (.subtitle.json) wins over plain .json."""
+    for ext in SUBTITLE_SUFFIXES:
+        candidate=Path(subroot)/(stem+ext)
+        if candidate.is_file(): return candidate
+    return None
+
 def run_batch(input_dir,output_dir,pattern='**/*.mp4',subtitle_dir=None,threshold=.30,audio_window=.5,max_frames=80,sample_interval=10.0,replace=False):
     src=Path(input_dir).resolve(); out=Path(output_dir).resolve()
     if not src.is_dir():raise ValueError(f'视频目录不存在: {src}')
@@ -45,10 +53,7 @@ def run_batch(input_dir,output_dir,pattern='**/*.mp4',subtitle_dir=None,threshol
         key=slug(video,src); folder=out/key; scan_path=folder/'multimodal.json'; frames_dir=folder/'frames'
         subtitle=None
         if subtitle_dir:
-            subroot=Path(subtitle_dir)
-            for ext in ('.srt','.vtt','.json'):
-                candidate=subroot/(video.stem+ext)
-                if candidate.is_file(): subtitle=candidate; break
+            subtitle=find_subtitle(Path(subtitle_dir),video.stem)
         try:
             payload=build_scan(video,subtitle,threshold,audio_window,frames_dir,max_frames,sample_interval)
             payload['series_batch']={'relative_path':rel,'source_sha256':digest,'scanned_at':now()}

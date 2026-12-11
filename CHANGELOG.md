@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.5.0 理解可信度：OCR 接入、台词落地核对、风险审核队列、盲区报告、解读层审核页
+
+- `subtitle_ocr.py` 接入主流程：保持 `.subtitle.json` 列表格式不变（`query.py`/`fix_typos.py`/`relation_scan.py` 仍可读），新增旁路 `.subtitle.meta.json`；`multimodal_scan.py` 记录 `subtitle_origin`/`subtitle_stats`、给线索加 `ocr_confidence`，AI 审核提示说明字幕来自 OCR；`batch_media_scan.py` 优先找 `.subtitle.json`；cv2/numpy 改为惰性导入，纯逻辑可脱离依赖测试；依赖写入 `requirements-optional.txt`。
+- 新增 `quote_grounding.py`：核对事件与人物状态里的原句是否真的出现在字幕/转录/OCR 文本中（GROUNDED/FUZZY/MISTIMED/NOT_FOUND/NO_TRACK/TOO_SHORT），已 PASS 却无支撑的排在最前；只报告不改档案。
+- 新增 `review_priority.py`：用结构信号（缺证据、确定性、模态、人物身份、被引用情况、已通过对象的依赖、强因果边、台词核对结果）把未解决对象分为 P0/P1/P2/BLOCKED，P2 按对象 ID 可复现抽检；不使用关键词猜测。
+- 新增 `understanding_report.py`：盲区（结合对白密度区分“漏记对白”与“画面事件待审”）、未被引用的人物、无事件的场景与剧情线、因果孤立事件、审核与证据分布。
+- 新增网页 `web/interpretation.html` 与共享模块 `web/interpretation-review.js`：时间轴上看结构段落与观众曲线，点击跳转原片，核对所依据的事件，修改并审核；与 `add_review` 有 Node 契约测试。人工修改过的解读对象自动记为 `source=manual`，不会被 AI 重新导入覆盖（`add_review` 同步）。
+- 修正对白密度：窗口大部分落在字幕轨之外时判为“无法判断”，不再把缺失字幕误判为“画面为主”。
+
 ## v4.4.1 影片理解：分段边界吸附与对白密度
 
 - 新增 `segment_boundaries.py`：`film_understanding.py init` 默认把等长分段的切点在小窗口内吸附到字幕停顿、低能量音频或镜头切换处，尽量避免切在一句对白中间；吸附计划记录在 `session.json` 的 `segmentation`；`--no-snap` 回到等长分段；没有任何线索时与旧版结果完全一致；最后一段过短时并入前一段（仅吸附模式）。
@@ -197,4 +206,3 @@
 - N4: PR validation rebuilds and commits the generated `skill.zip`; the canonical Ubuntu PR job checks package/source consistency.
 - N5: schema scope is explicitly documented as candidate payload only; complete dossiers use the Python dossier validator.
 - CI run 41488884867 passed on the current PR HEAD: 179 tests on Ubuntu and Windows, plus a second full Windows release build with `PYTHONUTF8=0`; Python syntax, 12 Web JavaScript blocks/files and 100-file ZIP integrity checks passed.
-

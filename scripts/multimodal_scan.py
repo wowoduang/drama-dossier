@@ -90,10 +90,13 @@ def load_subtitles(path: Path) -> list[dict[str, Any]]:
         out = []
         for row in payload if isinstance(payload, list) else []:
             try:
-                out.append({"start_sec": float(row.get("start", row.get("start_sec"))),
-                            "end_sec": float(row.get("end", row.get("end_sec"))),
-                            "text": str(row.get("text", "")).strip()})
-            except (TypeError, ValueError):
+                item = {"start_sec": float(row.get("start", row.get("start_sec"))),
+                        "end_sec": float(row.get("end", row.get("end_sec"))),
+                        "text": str(row.get("text", "")).strip()}
+                if row.get("conf") is not None:
+                    item["conf"] = float(row["conf"])  # OCR confidence; ASR/SRT rows have none
+                out.append(item)
+            except (TypeError, ValueError, AttributeError):
                 continue
         return [x for x in out if x["start_sec"] >= 0 and x["end_sec"] >= x["start_sec"] and x["text"]]
 
@@ -118,6 +121,41 @@ def load_subtitles(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+OCR_ORIGIN = "hard_subtitle_ocr"
+OCR_LOW_CONF = 0.75
+
+
+def detect_subtitle_origin(path: Path | None, rows: list[dict[str, Any]]) -> tuple[str | None, dict[str, Any] | None]:
+    """Where a subtitle file came from: the OCR sidecar if present, else rows that carry OCR confidence."""
+    if path is not None and path.name.endswith(".subtitle.json"):
+        sidecar = path.with_name(path.name[: -len(".json")] + ".meta.json")
+        if sidecar.is_file():
+            try:
+                meta = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+                if isinstance(meta, dict) and meta.get("origin"):
+                    return str(meta["origin"]), meta
+            except (OSError, ValueError):
+                pass
+    if rows and any("conf" in r for r in rows):
+        return OCR_ORIGIN, None
+    return None, None
+
+
+def subtitle_stats(rows: list[dict[str, Any]], duration: Any) -> dict[str, Any]:
+    spans = sorted((r["start_sec"], r["end_sec"]) for r in rows)
+    covered, cursor = 0.0, None
+    for a, b in spans:
+        if cursor is None or a > cursor:
+            covered += b - a
+            cursor = b
+        elif b > cursor:
+            covered += b - cursor
+            cursor = b
+    pct = round(100.0 * covered / duration, 1) if isinstance(duration, (int, float)) and duration > 0 else None
+    low = sum(1 for r in rows if "conf" in r and r["conf"] < OCR_LOW_CONF)
+    return {"lines": len(rows), "coverage_sec": round(covered, 3), "coverage_pct": pct, "low_conf_lines": low}
+
+
 def uid(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:10]}"
 
@@ -133,7 +171,9 @@ def subtitle_cues(rows: list[dict[str, Any]], source: str = "subtitle") -> list[
         cues.append({"cue_id": uid("CUE"), "cue_type": "transcript_segment",
                      "start_sec": start, "end_sec": end, "score": 0.12,
                      "source": source, "confidence": "low",
-                     "details": {"text": text, "warning": "转录/字幕时间段；不自动确认说话人或台词真实性"}})
+                     "details": {"text": text, "warning": "转录/字幕时间段；不自动确认说话人或台词真实性",
+                                 **({"ocr_confidence": row["conf"],
+                                     "ocr_warning": "来自画面硬字幕 OCR，可能错认形近字；关键台词请对照原帧确认"} if "conf" in row else {})}})
         tags = [tag for tag, words in KEYWORDS.items() if any(w.lower() in text.lower() for w in words)]
         punctuation = sum(text.count(x) for x in "!?！？…")
         if tags or punctuation or len(text) >= 24:
@@ -366,6 +406,8 @@ def write_ai_review_prompt(path: Path, scan: dict[str, Any]) -> None:
         "6. 将不确定内容写入 alternatives / uncertainty，不要强行归类。",
         "7. 关键事件必须回看连续片段；单帧只作为定位线索。",
         "8. 原样回显下方 scan_identity（source_video、duration_sec）；导入时会据此核对结果是否属于当前集。",
+        *(["9. 字幕来自画面硬字幕 OCR（逐帧识别）：可能错认形近字（如 旨/冒、敕/教），低置信度行见各线索的 ocr_confidence；"
+           "凡用作证据的关键台词，请对照原帧确认，不要把 OCR 文字当作已核实的原话。"] if scan.get("subtitle_origin") == OCR_ORIGIN else []),
         "",
         "## 建议输出 JSON 格式",
         "```json",
@@ -428,7 +470,8 @@ def build_scan(video: Path, subtitle: Path | None, threshold: float, audio_windo
     subtitle_rows = load_subtitles(subtitle) if subtitle else []
     from import_checks import subtitle_overhang
     overhang = subtitle_overhang(subtitle_rows, media.get("duration_sec"))
-    sub = subtitle_cues(subtitle_rows, "asr_or_subtitle")
+    origin, origin_meta = detect_subtitle_origin(subtitle, subtitle_rows)
+    sub = subtitle_cues(subtitle_rows, origin or "asr_or_subtitle")
     cues.extend(sub)
     cues.sort(key=lambda x: (float(x["start_sec"]), x["cue_type"]))
     frames = extract_frames(video, cues, frames_dir, max_frames, sample_interval) if max_frames else []
@@ -437,6 +480,9 @@ def build_scan(video: Path, subtitle: Path | None, threshold: float, audio_windo
         "subtitle_source": str(subtitle.resolve()) if subtitle else None,
         "subtitle_cue_count": len(subtitle_rows), "audio_analysis": audio_meta,
         "subtitle_gate": {"overhang_sec": overhang, "suspect_wrong_version": overhang is not None},
+        "subtitle_origin": origin,
+        "subtitle_stats": {**subtitle_stats(subtitle_rows, media.get("duration_sec")),
+                           **({"ocr_params": origin_meta.get("params")} if origin_meta and origin_meta.get("params") else {})},
         "cue_count": len(cues), "cues": cues, "frame_manifest": frames,
         "limitations": [
             "本工具只抽取镜头变化、PCM 音量峰值/低能量区间、字幕语言线索和抽样帧，不识别人脸/说话人/动作/动机。",

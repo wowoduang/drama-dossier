@@ -470,6 +470,8 @@ def add_review(
         if id_field in new_value and new_value[id_field] != object_id:
             raise ValueError("审核修订不得更改对象稳定 ID")
         obj.update(copy.deepcopy(new_value))
+        if collection in ("sequences", "audience_curve") and new_value:
+            obj["source"] = "manual"  # a human-corrected reading is human work: AI re-imports must not overwrite it
     obj["review_status"] = status
     if collection == "story_arcs":
         if status == "PASS":

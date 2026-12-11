@@ -134,9 +134,13 @@ def segment_profile(rows: Sequence[dict[str, Any]], start: float, end: float, du
         return {"available": False, "class": "unknown", "label": CLASS_LABELS["unknown"], "reason": reason}
     merged = merged_speech(rows)
     last_end = merged[-1][1]
-    if _num(duration) and start >= last_end and duration - last_end >= TRUNCATED_TRACK_SEC:
-        return {"available": False, "class": "unknown", "label": CLASS_LABELS["unknown"],
-                "reason": f"字幕/转录在 {last_end:.0f} 秒之后没有内容，无法判断本段对白密度"}
+    judged_through = None
+    if _num(duration) and last_end < end and duration - last_end >= TRUNCATED_TRACK_SEC:
+        # the text track stops well before the video does: silence after it is missing text, not a quiet picture
+        if last_end - start < 0.5 * (end - start):
+            return {"available": False, "class": "unknown", "label": CLASS_LABELS["unknown"],
+                    "reason": f"字幕/转录在 {last_end:.0f} 秒之后没有内容，无法判断本段对白密度"}
+        end = judged_through = last_end  # judge only the part the text track covers
     stats = window_stats(rows, merged, start, end)
     quiet: list[dict[str, float]] = []
     cursor = start
@@ -151,9 +155,12 @@ def segment_profile(rows: Sequence[dict[str, Any]], start: float, end: float, du
         cursor = max(cursor, b)
     if end - cursor >= QUIET_MIN_SEC:
         quiet.append({"start_sec": round(cursor, 3), "end_sec": round(end, 3)})
-    return {"available": True, **stats, "label": CLASS_LABELS[stats["class"]],
-            "quiet_windows": quiet[:5],
-            "longest_quiet_sec": round(max((q["end_sec"] - q["start_sec"] for q in quiet), default=0.0), 3)}
+    result = {"available": True, **stats, "label": CLASS_LABELS[stats["class"]],
+              "quiet_windows": quiet[:5],
+              "longest_quiet_sec": round(max((q["end_sec"] - q["start_sec"] for q in quiet), default=0.0), 3)}
+    if judged_through is not None:
+        result["judged_through_sec"] = round(judged_through, 3)  # the rest of the stretch lies beyond the text track
+    return result
 
 
 def scan_profile(scan: dict[str, Any], start: float, end: float) -> dict[str, Any]:

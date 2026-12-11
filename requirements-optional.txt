@@ -3,3 +3,8 @@ Pillow>=10.0
 
 # Optional: run local ASR transcription with scripts/transcribe.py
 faster-whisper>=1.0
+
+# Optional: hard-subtitle OCR with scripts/subtitle_ocr.py (pure logic and tests need none of these)
+numpy>=1.24
+opencv-python-headless>=4.8
+rapidocr-onnxruntime>=1.3
