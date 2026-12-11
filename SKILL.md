@@ -471,3 +471,12 @@ v4.3.1 验证记录：GitHub Actions 的 Ubuntu 与 Windows 构建均通过，�
 
 
 需要整片理解与多轮用户反馈时，先读 references/film-understanding-workflow.md。让用户选择是否审核扫描材料；按分段提供提示、完整字幕和相关连续片段供 AI 分析；记录缺失分段。对整片综合报告允许用户反复提出问题并保存新轮次，满意不等于事实 PASS。文件工作流不自动调用模型或上传视频。
+
+## v4.4 解读层：结构段落与观众体验曲线
+
+- `sequences` 与 `audience_curve` 是**解读**，不是剧情事实：必须引用档案中已有的 `event_ids`（曲线点可引用 `sequence_ids`），不得借它们修改事实层。
+- 解读对象标 `PASS` 前，所引用事件（及曲线点所引用的段落）必须已经 `PASS`，且必须填写审核者；`dossier_v3.py review` 会在改动数据前拒绝。
+- 用 `interpretation_layer.py prompt` 生成任务提示，AI 回答用 `import` 导入；导入对象始终 `source=ai`、`UNREVIEWED`，回答自带的审核状态、锁定和 ID 一律忽略。回答必须回显 `episode_identity`，不一致时整体拒绝。
+- 引用了不存在的事件/证据 ID 的条目被拒收，不要为了让导入通过而补造 ID；告警（段落数偏少、等分、曲线单调上升等）提示回看材料，不是错误。
+- `intensity` 是观众即时投入程度，不是开心程度，也不是情节重要性；不要用音量或镜头切换推断它。`position`（结构位置）与 `function`（段落功能）是两个独立维度。
+- `fill-empty` / `replace` 不会覆盖 `locked`、`source=manual` 或已 `PASS` 的对象。详见 `references/interpretation-layer-workflow.md`。

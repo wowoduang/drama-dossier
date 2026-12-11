@@ -446,3 +446,15 @@ The dedicated patch branch is validated by GitHub Actions on Ubuntu and Windows:
 影片理解支持材料审核或跳过、分段 AI 结果导入、反复反馈和整片报告审核。当前通过文件手动与 AI 交换，不自动上传原片或调用模型。详见 [film-understanding-workflow.md](references/film-understanding-workflow.md)。
 
 影片理解可用 `film_understanding.py prepare` 在本地生成分段视频、关键帧及时间映射；整片报告引用的分段结果发生变化时会标记过期。
+
+## v4.4.0 解读层：结构段落与观众体验曲线
+
+在事实层之上新增可选的解读层：`sequences`（按剧情变化切分的结构段落）和 `audience_curve`（观众体验强度曲线）。它们是解读，不是事实——必须引用已有事件，不能修改事实，也不能先于所依赖的事实通过审核；AI 导入一律是 `source=ai` / `UNREVIEWED`，无法自批或锁定。
+
+```bash
+python scripts/interpretation_layer.py prompt episode.dossier.json interpretation_prompt.md
+python scripts/interpretation_layer.py import episode.dossier.json answer.json --mode append
+python scripts/interpretation_layer.py report episode.dossier.json
+```
+
+导入时会核对回答回显的 `episode_identity`（集号、片源版本、时长），逐条拒收引用了不存在事件或字段越界的条目，并对机械等分、只看了部分材料、曲线单调上升等情况给出告警。`multimodal_scan.py` 会检查字幕是否明显长于影片（疑似拉错版本）。详见 `references/interpretation-layer-workflow.md`。

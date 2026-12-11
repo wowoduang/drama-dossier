@@ -16,7 +16,7 @@ SCHEMA_VERSION = "3.5.0"
 COMPATIBLE_SCHEMA_VERSIONS = {"3.0.0", "3.1.0", "3.2.0", "3.3.0", "3.4.0", SCHEMA_VERSION}
 TOP_LEVEL = [
     "episode", "evidence", "characters", "appearances", "scenes", "events",
-    "relations", "causal_edges", "threads", "storylines", "highlights", "media_cues", "story_arcs", "knowledge_states", "character_states", "character_state_changes", "review_history",
+    "relations", "causal_edges", "threads", "storylines", "highlights", "media_cues", "story_arcs", "knowledge_states", "character_states", "character_state_changes", "sequences", "audience_curve", "review_history",
 ]
 ID_FIELDS = {
     "evidence": "evidence_id",
@@ -34,6 +34,8 @@ ID_FIELDS = {
     "knowledge_states": "knowledge_id",
     "character_states": "state_id",
     "character_state_changes": "change_id",
+    "sequences": "sequence_id",
+    "audience_curve": "curve_point_id",
     "review_history": "review_id",
 }
 REVIEWABLE = tuple(k for k in ID_FIELDS if k not in {"review_history", "media_cues"})
@@ -91,6 +93,8 @@ def empty_dossier(episode_id: str = "E001", title: str = "", duration_sec: float
         "knowledge_states": [],
         "character_states": [],
         "character_state_changes": [],
+        "sequences": [],
+        "audience_curve": [],
         "review_history": [],
     }
 
@@ -154,6 +158,8 @@ def validate(data: dict[str, Any]) -> list[str]:
     data.setdefault("knowledge_states", [])
     data.setdefault("character_states", [])
     data.setdefault("character_state_changes", [])
+    data.setdefault("sequences", [])
+    data.setdefault("audience_curve", [])
     if data.get("schema_version") not in COMPATIBLE_SCHEMA_VERSIONS:
         errors.append(f"不支持的 schema_version: {data.get('schema_version')!r}")
     for key in TOP_LEVEL:
@@ -421,6 +427,8 @@ def validate(data: dict[str, Any]) -> list[str]:
 
     from character_state_model import validation_errors
     errors.extend(validation_errors(data))
+    from interpretation_model import validation_errors as interpretation_errors
+    errors.extend(interpretation_errors(data))
     return errors
 
 
@@ -448,6 +456,8 @@ def add_review(
     if not reason.strip():
         raise ValueError("审核理由不能为空")
     collection, obj = _locate_object(data, object_id)
+    from interpretation_model import review_guard
+    review_guard(data, {**obj, **new_value} if isinstance(new_value, dict) else obj, collection, status, reviewer)
     if collection in {"character_states", "character_state_changes"} and not reviewer.strip():
         raise ValueError("人物状态审核必须填写审核者")
     if collection in {"character_states", "character_state_changes"} and status == "PASS" and not source_checked:
@@ -641,6 +651,26 @@ def markdown_report(data: dict[str, Any]) -> str:
             lines.append(
                 f"- {clip.get('highlight_id')} {clip.get('start_sec', 0):.1f}-{clip.get('end_sec', 0):.1f}s "
                 f"{clip.get('title','')} · {clip.get('total_score','—')} · {clip.get('review_status','UNREVIEWED')}"
+            )
+    else:
+        lines.append("- 无")
+    lines += ["\n## 结构层（解读，非事实）"]
+    if data.get("sequences"):
+        for seq in sorted(data.get("sequences", []), key=lambda x: x.get("start_sec", 0)):
+            lines.append(
+                f"- {seq.get('sequence_id')} {seq.get('start_sec', 0):.1f}-{seq.get('end_sec', 0):.1f}s "
+                f"{seq.get('title', '')} · {seq.get('position') or '—'}/{seq.get('function') or '—'} · "
+                f"{seq.get('source', 'manual')} · {seq.get('review_status', 'UNREVIEWED')}"
+            )
+    else:
+        lines.append("- 无")
+    lines += ["\n## 观众体验曲线（解读，非事实）"]
+    if data.get("audience_curve"):
+        for pt in sorted(data.get("audience_curve", []), key=lambda x: x.get("time_sec", 0)):
+            lines.append(
+                f"- {pt.get('curve_point_id')} {pt.get('time_sec', 0):.1f}s 强度 {pt.get('intensity', '—')} "
+                f"情绪方向 {pt.get('valence', '—')} · {pt.get('emotion_type', '')}/{pt.get('rhythm_role') or '—'} · "
+                f"{pt.get('title', '')} · {pt.get('review_status', 'UNREVIEWED')}"
             )
     else:
         lines.append("- 无")

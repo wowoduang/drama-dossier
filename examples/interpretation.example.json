@@ -1,0 +1,101 @@
+{
+  "episode_identity": {
+    "episode_id": "E01",
+    "title": "最小示例",
+    "source_version": "cut-A",
+    "duration_sec": 120
+  },
+  "sequences": [
+    {
+      "ref": "S1",
+      "start_sec": 0,
+      "end_sec": "01:00",
+      "title": "甲命令把信交给乙",
+      "summary": "甲在开场直接下令，把一封信交给乙，故事由此起步。",
+      "position": "opening",
+      "function": "establish",
+      "primary_storyline_id": "STL1",
+      "storyline_ids": [
+        "STL1"
+      ],
+      "event_ids": [
+        "EVT1"
+      ],
+      "key_beats": [
+        {
+          "time_sec": "00:01",
+          "text": "甲下令交信",
+          "event_id": "EVT1"
+        }
+      ],
+      "information_control": "只给出命令，不交代信的内容，留下悬念。",
+      "rhythm": "短促开场，快速抛出任务。",
+      "confidence": 0.8
+    },
+    {
+      "ref": "S2",
+      "start_sec": "01:00",
+      "end_sec": "02:00",
+      "title": "交信之后的余波",
+      "summary": "信已递出，场面转入等待与反应（本示例未引用事件，导入时会提示无法核证）。",
+      "position": "development",
+      "function": "reaction",
+      "storyline_ids": [
+        "STL1"
+      ],
+      "confidence": 0.4
+    }
+  ],
+  "audience_curve": [
+    {
+      "time_sec": 5,
+      "intensity": 45,
+      "valence": 0,
+      "emotion_type": "curiosity",
+      "rhythm_role": "setup",
+      "importance": "normal",
+      "title": "命令抛出悬念",
+      "sequence_refs": [
+        "S1"
+      ]
+    },
+    {
+      "time_sec": 40,
+      "intensity": 70,
+      "valence": -30,
+      "emotion_type": "tension",
+      "rhythm_role": "pressure",
+      "importance": "key",
+      "title": "任务压力累积",
+      "description": "信的去向未明，观众开始担心后果。",
+      "sequence_refs": [
+        "S1"
+      ]
+    },
+    {
+      "time_sec": 70,
+      "intensity": 85,
+      "valence": -50,
+      "emotion_type": "anxiety",
+      "rhythm_role": "peak",
+      "importance": "peak",
+      "title": "等待中的不安",
+      "description": "没有动作的等待比命令本身更揪心。",
+      "sequence_refs": [
+        "S2"
+      ]
+    },
+    {
+      "time_sec": 110,
+      "intensity": 50,
+      "valence": -10,
+      "emotion_type": "aftertaste",
+      "rhythm_role": "aftertaste",
+      "importance": "low",
+      "title": "悬而未决的余味",
+      "sequence_refs": [
+        "S2"
+      ]
+    }
+  ]
+}

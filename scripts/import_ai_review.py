@@ -14,6 +14,7 @@ from dossier_v3 import (  # noqa: E402
     VALID_CERTAINTY, VALID_MODALITY, VALID_POLARITY, empty_dossier,
     load, migrate_to_v34, save_atomic, uid, validate,
 )
+from import_checks import check_identity  # noqa: E402
 
 
 def _time(value: Any, label: str) -> float:
@@ -28,6 +29,12 @@ def import_review(data: dict[str, Any], review: dict[str, Any]) -> dict[str, int
     data = copy.deepcopy(data)
     if not isinstance(review, dict):
         raise ValueError("审核结果根节点必须为 JSON 对象")
+    # Optional echo (older answers have none): when present it must match this episode.
+    identity = review.get("episode_identity", review.get("scan_identity"))
+    if identity is not None:
+        identity_errors, _ = check_identity(data.get("episode", {}), identity, require=False)
+        if identity_errors:
+            raise ValueError("身份校验未通过：" + "；".join(identity_errors))
     observations = review.get("observations", [])
     candidates = review.get("event_candidates", [])
     if not isinstance(observations, list) or not isinstance(candidates, list):
@@ -154,6 +161,8 @@ def main() -> None:
     a = p.parse_args()
     data = migrate_to_v34(load(a.dossier))
     review = json.loads(Path(a.review_json).read_text(encoding="utf-8"))
+    if isinstance(review, dict) and "episode_identity" not in review and "scan_identity" not in review:
+        print("提示：结果没有 scan_identity/episode_identity 回显，无法确认它属于本集；建议让 AI 原样回显扫描提示中的 scan_identity。")
     counts = import_review(data, review)
     errors = validate(data)
     if errors:

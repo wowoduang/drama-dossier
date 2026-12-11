@@ -247,5 +247,52 @@
     }
   ],
   "character_states": [],
-  "character_state_changes": []
+  "character_state_changes": [],
+  "sequences": [
+    {
+      "sequence_id": "SEQ001",
+      "start_sec": 0,
+      "end_sec": 0,
+      "title": "",
+      "summary": "",
+      "position": "opening|development|turning_point|climax|resolution|coda",
+      "function": "establish|conflict|escalation|reveal|reversal|reaction|transition|resolution|emotional_beat",
+      "primary_storyline_id": null,
+      "storyline_ids": [],
+      "event_ids": [],
+      "evidence_ids": [],
+      "key_beats": [
+        {
+          "time_sec": 0,
+          "text": "",
+          "event_id": "EVT001|null"
+        }
+      ],
+      "information_control": "",
+      "rhythm": "",
+      "confidence": 0.0,
+      "source": "ai|manual",
+      "locked": false,
+      "review_status": "UNREVIEWED"
+    }
+  ],
+  "audience_curve": [
+    {
+      "curve_point_id": "ACV001",
+      "time_sec": 0,
+      "intensity": 0,
+      "valence": 0,
+      "emotion_type": "curiosity|humor|warmth|romance|tension|anxiety|sadness|conflict|hope|release|inspiration|aftertaste",
+      "rhythm_role": "setup|rise|drop|pressure|release|cooldown|suspense|peak|low|aftertaste",
+      "title": "",
+      "description": "",
+      "sequence_ids": [],
+      "event_ids": [],
+      "importance": "normal|key|peak|low",
+      "show_label": false,
+      "source": "ai|manual",
+      "locked": false,
+      "review_status": "UNREVIEWED"
+    }
+  ]
 }

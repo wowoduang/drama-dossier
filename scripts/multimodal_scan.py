@@ -365,11 +365,14 @@ def write_ai_review_prompt(path: Path, scan: dict[str, Any]) -> None:
         "5. 输出事件候选时必须区分 actor/patient/recipient/target；未知人物槽位填 null，不要编造角色 ID。",
         "6. 将不确定内容写入 alternatives / uncertainty，不要强行归类。",
         "7. 关键事件必须回看连续片段；单帧只作为定位线索。",
+        "8. 原样回显下方 scan_identity（source_video、duration_sec）；导入时会据此核对结果是否属于当前集。",
         "",
         "## 建议输出 JSON 格式",
         "```json",
         json.dumps({
             "review_version": "1.0",
+            "scan_identity": {"source_video": Path(str(scan.get("source_video") or "")).name,
+                              "duration_sec": scan.get("media", {}).get("duration_sec", 0)},
             "observations": [{
                 "start_sec": 12.4, "end_sec": 16.8,
                 "frame_refs": ["frame_00012.400_uniform_sample.jpg"],
@@ -423,6 +426,8 @@ def build_scan(video: Path, subtitle: Path | None, threshold: float, audio_windo
     audio, audio_meta = audio_cues(video, audio_window)
     cues.extend(audio)
     subtitle_rows = load_subtitles(subtitle) if subtitle else []
+    from import_checks import subtitle_overhang
+    overhang = subtitle_overhang(subtitle_rows, media.get("duration_sec"))
     sub = subtitle_cues(subtitle_rows, "asr_or_subtitle")
     cues.extend(sub)
     cues.sort(key=lambda x: (float(x["start_sec"]), x["cue_type"]))
@@ -431,6 +436,7 @@ def build_scan(video: Path, subtitle: Path | None, threshold: float, audio_windo
         "scan_version": "1.1.0", "source_video": str(video.resolve()), "media": media,
         "subtitle_source": str(subtitle.resolve()) if subtitle else None,
         "subtitle_cue_count": len(subtitle_rows), "audio_analysis": audio_meta,
+        "subtitle_gate": {"overhang_sec": overhang, "suspect_wrong_version": overhang is not None},
         "cue_count": len(cues), "cues": cues, "frame_manifest": frames,
         "limitations": [
             "本工具只抽取镜头变化、PCM 音量峰值/低能量区间、字幕语言线索和抽样帧，不识别人脸/说话人/动作/动机。",
@@ -479,6 +485,9 @@ def main() -> None:
         for item in payload["contact_sheets"]:
             print(f"  {item}")
     print(f"AI 语义审核提示：{prompt_path}")
+    gate = payload.get("subtitle_gate") or {}
+    if gate.get("suspect_wrong_version"):
+        print(f"警告：字幕比影片时长晚结束 {gate['overhang_sec']:.0f} 秒，疑似拉错字幕版本；请核对后再使用。")
     print("注意：这是机器线索，不是剧情事实；需检查关键帧并回看原片。")
 
 

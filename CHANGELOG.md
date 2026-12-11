@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.4.0 解读层：结构段落与观众体验曲线
+
+- 新增可选集合 `sequences`（结构段落）与 `audience_curve`（观众体验曲线），明确为解读而非事实：必须引用已有事件，不得修改事实，且不能先于所依赖的事实通过审核；`add_review` 在改动数据前拒绝，`validate` 同步校验。
+- 新增 `interpretation_layer.py`：生成任务提示、导入 AI 回答（强制 `source=ai`/`UNREVIEWED`，忽略自带审批与 ID）、`append/fill-empty/replace` 写入模式（人工、锁定、已通过的对象受保护）、覆盖率与形态告警报告。
+- 新增 `import_checks.py`：身份回显校验、宽松 JSON 解析、时间码解析、覆盖空档、机械等分与偷懒检测、字幕版本闸门。
+- `import_ai_review.py` 在回答带 `scan_identity`/`episode_identity` 时核对所属集；`multimodal_scan.py` 提示要求回显身份，并记录 `subtitle_gate`。
+- 新增 `references/interpretation-schema.json`、`references/interpretation-layer-workflow.md`、`examples/interpretation.example.json` 与 51 项测试。
+
 ## 影片理解材料包与版本追踪
 
 - 新增本地分段视频、关键帧和提示材料包，保留原片时间偏移及可用的源文件哈希校验。
