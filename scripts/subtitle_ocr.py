@@ -201,9 +201,10 @@ def rec_text_score(item: Any) -> tuple[str, float]:
     二元取第一个，分数一律转 float，转换失败就当没认出来。
     """
     try:
-        if len(item) >= 3:
-            return str(item[1]).strip(), float(item[2])
-        return str(item[0]).strip(), float(item[1])
+        text = item[1] if len(item) >= 3 else item[0]
+        if not isinstance(text, str):  # recognised text is always a string; anything else is not a recognition result
+            return "", 0.0
+        return text.strip(), float(item[2] if len(item) >= 3 else item[1])
     except (TypeError, ValueError, IndexError):
         return "", 0.0
 

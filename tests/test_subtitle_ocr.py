@@ -91,6 +91,27 @@ class PureLogicTest(unittest.TestCase):
             self.assertEqual((sidecar["origin"], sidecar["video"], sidecar["lines"]), ("hard_subtitle_ocr", "ep01.mp4", 1))
 
 
+class RecShapeTest(unittest.TestCase):
+    """rapidocr's recognition-only output is [text, score] in some versions and [box, text, score] (score as a string) in others."""
+
+    def test_two_element_shape(self):
+        self.assertEqual(ocr.rec_text_score(["朕本布衣", 0.93]), ("朕本布衣", 0.93))
+        self.assertEqual(ocr.rec_text_score(["  朕本布衣 ", "0.5"]), ("朕本布衣", 0.5))
+
+    def test_three_element_shape_with_a_string_score(self):
+        box = [[0, 0], [10, 0], [10, 5], [0, 5]]
+        self.assertEqual(ocr.rec_text_score([box, "宫中尚有御林军五千", "0.9134"]), ("宫中尚有御林军五千", 0.9134))
+
+    def test_text_is_never_mistaken_for_the_score(self):
+        # the original bug: indexing [text, score] positionally on a [box, text, score] row put the text where the score belongs
+        self.assertEqual(ocr.rec_text_score([[[0, 0]], "宫中尚有御林军五干", "bad"]), ("", 0.0))
+
+    def test_garbage_means_nothing_was_recognised(self):
+        for item in ([], None, ["只有文字"], [1, 2, 3, 4], "abc", ["文字", None], ["文字", float("nan")]):
+            text, conf = ocr.rec_text_score(item)
+            self.assertTrue(text == "" or conf != conf, item)  # empty text, or a nan score that fails every threshold
+
+
 @unittest.skipUnless(cv2 is not None and np is not None, "numpy and OpenCV required")
 class ImageLogicTest(unittest.TestCase):
     def test_find_text_row_prefers_the_lowest_plausible_band(self):
@@ -160,6 +181,20 @@ class ExtractEndToEndTest(unittest.TestCase):
             self.assertEqual([s["text"] for s in only_second], ["第二句更长的字幕"])
             strict, _ = ocr.extract(str(video), self.fake_engine, fps=4.0, min_conf=0.9)
             self.assertEqual([s["text"] for s in strict], ["第一句字幕"])  # the 0.88 line falls below the floor
+
+    @staticmethod
+    def three_shape_engine(crop, use_det=False, use_cls=False, use_rec=True):
+        ratio = crop.shape[1] / crop.shape[0]
+        box = [[0, 0], [5, 0], [5, 5], [0, 5]]
+        return ([[box, "第一句字幕", "0.93"]] if ratio < 5.5 else [[box, "第二句更长的字幕", "0.88"]]), None
+
+    def test_extract_works_with_the_box_text_score_shape_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "clip.mp4"
+            self.make_video(video)
+            subs, _ = ocr.extract(str(video), self.three_shape_engine, fps=4.0)
+        self.assertEqual([s["text"] for s in subs], ["第一句字幕", "第二句更长的字幕"])
+        self.assertEqual([s["conf"] for s in subs], [0.93, 0.88])
 
     def test_unreadable_video_is_a_clear_error(self):
         with self.assertRaisesRegex(RuntimeError, "打不开视频"):
