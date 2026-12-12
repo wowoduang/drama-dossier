@@ -53,6 +53,7 @@ def build():
             member = zipfile.ZipInfo('drama-dossier/'+p.relative_to(ROOT).as_posix(), date_time=(2026, 11, 1, 0, 0, 0))
             member.compress_type = zipfile.ZIP_DEFLATED
             member.external_attr = 0o100644 << 16
+            member.create_system = 3  # Unix, whichever OS builds it: zipfile defaults to 0 on Windows, which changes every entry's bytes
             z.writestr(member, p.read_bytes(), compresslevel=9)
     with zipfile.ZipFile(staging) as z:
         if z.testzip() is not None: raise RuntimeError('ZIP 完整性检查失败')
