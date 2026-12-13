@@ -96,6 +96,37 @@ class TimelineTest(unittest.TestCase):
             dd.timeline(self.rows, 180, 60, step=-5)
 
 
+class ShortStretchTest(unittest.TestCase):
+    """Found on a real 45-minute episode: the last 1.3 s window held one line and was extrapolated to 336 units/min, 'dialogue-led'."""
+
+    def test_a_tiny_tail_window_is_folded_into_the_previous_one(self):
+        rows = rows_of(*[line(i * 5, i * 5 + 4) for i in range(10)], line(60.2, 61.3, "一二三四五六七八九十一二三四五六七八"))
+        windows = dd.timeline(rows, 61.32, window=30)
+        self.assertEqual([(w["start_sec"], w["end_sec"]) for w in windows], [(0.0, 30.0), (30.0, 61.32)])  # no separate 1.32 s window
+        self.assertTrue(all(w["end_sec"] - w["start_sec"] >= dd.MIN_WINDOW_SEC for w in windows))
+
+    def test_a_short_stretch_is_never_classified_from_an_extrapolated_rate(self):
+        rows = rows_of(line(0, 1.3, "一二三四五六七八九十一二三四五六七八九十"))
+        stats = dd.window_stats(rows, dd.merged_speech(rows), 0, 1.32)
+        self.assertGreater(stats["units_per_min"], 300)       # the arithmetic still says "very dense" ...
+        self.assertEqual(stats["class"], "unknown")           # ... but nothing is claimed from it
+        at_minimum = dd.window_stats(rows, dd.merged_speech(rows), 0, dd.MIN_WINDOW_SEC)
+        self.assertEqual(at_minimum["class"], "mixed")        # 20 units in 10 s = 120/min: judged normally once the stretch is long enough
+
+    def test_a_short_segment_profile_is_unavailable_not_dialogue_led(self):
+        rows = rows_of(line(0, 1.3, "一二三四五六七八九十一二三四五六七八九十"), line(100, 110))
+        profile = dd.segment_profile(rows, 0, 1.32, 600)
+        self.assertEqual((profile["available"], profile["class"]), (False, "unknown"))
+        self.assertIn("不按分钟外推", profile["reason"])
+        self.assertIn("不要把“没有字幕”理解为“没有对白”", dd.prompt_note(profile))
+        self.assertTrue(dd.segment_profile(rows, 0, 12, 600)["available"])  # long enough to judge
+
+    def test_an_episode_shorter_than_one_window_is_still_one_window(self):
+        windows = dd.timeline(rows_of(line(0, 4)), 8.0, window=60)
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["class"], "unknown")      # 8 s is too short to call
+
+
 class SegmentProfileTest(unittest.TestCase):
     def test_no_text_track_is_unknown_not_visual(self):
         profile = dd.segment_profile([], 0, 300, 600)

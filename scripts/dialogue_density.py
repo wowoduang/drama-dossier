@@ -25,6 +25,7 @@ VISUAL_MAX_UPM = 40.0        # at or below this many text units per minute a str
 DIALOGUE_MIN_UPM = 160.0     # at or above this it is dialogue-led
 VISUAL_MAX_RATIO = 0.12      # subtitles on screen less than this share of the time -> picture-led
 MIN_SPEECH_GAP_SEC = 1.0     # shorter pauses between lines are not usable gaps
+MIN_WINDOW_SEC = 10.0        # a per-minute rate is never extrapolated from a stretch shorter than this
 QUIET_MIN_SEC = 8.0          # a stretch with no text this long is reported as a quiet window
 TRUNCATED_TRACK_SEC = 60.0   # text track ends this long before the video does -> cannot judge the rest
 
@@ -103,8 +104,10 @@ def window_stats(rows: Sequence[dict[str, Any]], merged: Sequence[tuple[float, f
     speech = sum(max(0.0, min(end, b) - max(start, a)) for a, b in merged)
     upm = units * 60.0 / length if length > 0 else 0.0
     ratio = speech / length if length > 0 else 0.0
+    # a stretch of a few seconds scaled up to "per minute" says nothing: one short line would read as a dialogue-heavy scene
+    kind = classify(upm, ratio) if length >= MIN_WINDOW_SEC else "unknown"
     return {"units": round(units, 1), "lines": lines, "units_per_min": round(upm, 1),
-            "speech_ratio": round(ratio, 3), "class": classify(upm, ratio)}
+            "speech_ratio": round(ratio, 3), "class": kind}
 
 
 def timeline(rows: Sequence[dict[str, Any]], duration: float, window: float = 60.0, step: float | None = None) -> list[dict[str, Any]]:
@@ -119,6 +122,10 @@ def timeline(rows: Sequence[dict[str, Any]], duration: float, window: float = 60
     start = 0.0
     while start < duration:
         end = min(float(duration), start + window)
+        if end - start < MIN_WINDOW_SEC and out:
+            # a stub at the end of the episode is folded into the previous window instead of being judged on its own
+            start = out[-1]["start_sec"]
+            out.pop()
         out.append({"start_sec": round(start, 3), "end_sec": round(end, 3), **window_stats(rows, merged, start, end)})
         if end >= duration:
             break
@@ -132,6 +139,9 @@ def segment_profile(rows: Sequence[dict[str, Any]], start: float, end: float, du
     if not rows:
         reason = "未提供字幕/转录" if not subtitle_source else "字幕/转录文件中没有可用的带时间行"
         return {"available": False, "class": "unknown", "label": CLASS_LABELS["unknown"], "reason": reason}
+    if end - start < MIN_WINDOW_SEC:
+        return {"available": False, "class": "unknown", "label": CLASS_LABELS["unknown"],
+                "reason": f"本段只有 {max(0.0, end - start):.1f} 秒，不按分钟外推对白密度"}
     merged = merged_speech(rows)
     last_end = merged[-1][1]
     judged_through = None
