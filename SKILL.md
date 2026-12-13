@@ -463,7 +463,7 @@ v4.3.1 验证记录：GitHub Actions 的 Ubuntu 与 Windows 构建均通过，�
 - 状态图冲突若涉及未审核草稿，仍作为诊断展示，但不阻断独立通过审核的状态变化素材；全部相关状态和变化均已审核时，冲突才阻断编译。
 - 可见性声明保持单调：较晚集数的重复声明写入审计，但不覆盖更早的有效声明。若要把已审核的生效集数改早或改晚，必须显式使用 `series_visibility.py ... --correct`，并留下审计记录。
 - 测试文本读写和子进程捕获输出显式使用 UTF-8，不依赖 Windows 默认区域编码。
-- PR 验证工作流会从当前源码刷新并提交 `skill.zip`，Ubuntu 主构建会核对发布包与源码一致；Windows CI 还会在关闭 Python UTF-8 模式时运行完整发布构建。
+- PR 验证工作流不再刷新或提交 `skill.zip`，只在 Ubuntu 主构建上核对“提交的包 = 当前源码重建的包”；Windows CI 还会在关闭 Python UTF-8 模式时运行完整发布构建。打包固定 `create_system=3`，但行尾来自检出：`core.autocrlf=true` 的克隆会打出 CRLF 包而与已提交的 LF 包不同，本机复现闸门需用 LF 克隆。
 
 
 
