@@ -3,7 +3,7 @@ name: drama-dossier
 description: "Evidence-first film and TV story understanding plus explainable multimodal highlight editing with spoiler-safe as-of retrieval, cross-episode visibility controls, and duplicate-clip review. Use when ChatGPT must analyze episode videos, subtitles, transcripts, keyframes, or drama dossiers; understand characters, scenes, events, motives, relationships, causal chains, storylines, foreshadowing and full-series continuity; batch-scan seasons locally; build a resumable SQLite series memory; review cross-episode identity/storyline/foreshadowing candidates; generate setup/peak/reaction/payoff arcs; create 30s/60s/3m/5m story cuts; or operate local evidence-review and editing workbenches."
 ---
 
-# 剧情理解与多模态精彩剪辑 v4.3
+# 剧情理解与多模态精彩剪辑 v4.6.1
 
 将任务分成**剧情事实层**与**剪辑选择层**。剧情事实层回答发生了什么、谁做了什么、证据是什么；剪辑层回答哪些片段值得组合。不得让剪辑偏好反向修改事实。
 

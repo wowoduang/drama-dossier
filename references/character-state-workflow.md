@@ -143,6 +143,8 @@ python scripts/character_arc_integrity.py work/state-cut.json work/arc-plan.json
 
 渲染器使用 FFmpeg 7.1+ 文件输入形式 `-/filter_complex FILTER_FILE`，避免 FFmpeg 9 移除旧的 `-filter_complex_script` 参数。当前基线 FFmpeg 8.1 与 FFmpeg 9 均已在 Windows/Ubuntu CI 构建中验证。
 
+选项由实际执行探测决定，不按版本号或帮助文本猜：FFmpeg 7.1 仍接受旧参数，只打印一行弃用提示（`-filter_complex_script is deprecated, use -/filter_complex`），不报错；9.x 已移除，只能走 `/` 前缀。低于 7.1 不在支持范围内：4.2.2 上 3 项渲染用例因时间轴语义不同而失败。同一批 444 项测试在 7.1 与 9.0.2 上通过；150 秒实片的扫描→分段吸附→对白密度→渲染在两版上分段计划一致，成片均为 25.0 秒。
+
 v4.3.1 修复分支的完整构建结果：Windows 175 项测试通过，Ubuntu 175 项测试通过；Python 语法、12 个 Web JavaScript 块/文件及 100 文件 ZIP 完整性均通过。
 
 ## Schema 适用范围
