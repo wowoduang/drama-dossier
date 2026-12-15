@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.6.2 档位扩到 2–15 分钟
+
+- `highlight_engine.py` 新增 `2m / 8m / 10m / 15m` 档（原有 `30s / 60s / 3m / 5m` 保留，共 8 档，覆盖 30 秒到 15 分钟）。新档均为 `story` 策略，越长的档权重越偏向 `importance` 与 `standalone`，越不依赖单点冲突。
+- 目标时长改为唯一来源：`PRESET_TARGETS` 由 `PRESETS` 派生，`series_compiler.py` 直接引用，不再各自维护一份 `{"30s":30,...}` 映射；`--preset` 的可选值也随之扩展。
+- `web/workbench.html` 的档位按钮与内嵌 `PRESETS` 同步补上四个新档。
+- 测试：新增档位完整性用例（覆盖 2–15 分钟、每档权重和为 1、维度齐全、策略合法、与 `series_compiler` 的目标值一致）。
+- 档位只是参考上限；实际成片时长仍由精彩片段本身决定，不按秒数凑内容（既有规则未变）。
+
 ## v4.6.1 合并后加固（实片验证反馈）
 
 - 修复 `skill.zip` 的跨平台字节差异：`zipfile` 在 Windows 上默认 `create_system=0`、其他平台为 3，导致同样内容的包在 Windows 与 Linux 上每个条目的字节都不同，CI 的“包与源码一致”闸门会对任何 PR 失败。`build_release.py` 现固定为 3，并有测试（模拟不同平台构建，字节必须完全相同）。

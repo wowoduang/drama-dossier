@@ -1,6 +1,6 @@
 ---
 name: drama-dossier
-description: "Evidence-first film and TV story understanding plus explainable multimodal highlight editing with spoiler-safe as-of retrieval, cross-episode visibility controls, and duplicate-clip review. Use when ChatGPT must analyze episode videos, subtitles, transcripts, keyframes, or drama dossiers; understand characters, scenes, events, motives, relationships, causal chains, storylines, foreshadowing and full-series continuity; batch-scan seasons locally; build a resumable SQLite series memory; review cross-episode identity/storyline/foreshadowing candidates; generate setup/peak/reaction/payoff arcs; create 30s/60s/3m/5m story cuts; or operate local evidence-review and editing workbenches."
+description: "Evidence-first film and TV story understanding plus explainable multimodal highlight editing with spoiler-safe as-of retrieval, cross-episode visibility controls, and duplicate-clip review. Use when ChatGPT must analyze episode videos, subtitles, transcripts, keyframes, or drama dossiers; understand characters, scenes, events, motives, relationships, causal chains, storylines, foreshadowing and full-series continuity; batch-scan seasons locally; build a resumable SQLite series memory; review cross-episode identity/storyline/foreshadowing candidates; generate setup/peak/reaction/payoff arcs; create 30s-15m story cuts; or operate local evidence-review and editing workbenches."
 ---
 
 # 剧情理解与多模态精彩剪辑 v4.6.1
@@ -15,7 +15,7 @@ description: "Evidence-first film and TV story understanding plus explainable mu
 4. 将 AI 视觉审核结果导入为 `VIS` 证据和 `UNREVIEWED` 事件候选。
 5. 结合已有事件、剧情线和因果边生成 setup/peak/reaction/payoff 弧线候选。
 6. 人工核证人物身份、动作连续性、说话人、因果和片段语境。
-7. 将通过审核的弧线转为高光，精修起止点，生成 30s/60s/3m/5m 序列。
+7. 将通过审核的弧线转为高光，精修起止点，生成 30s/60s/2m/3m/5m/8m/10m/15m 序列。
 8. 连续预览并渲染；JSON 始终是唯一剧情事实源，edit-project JSON 是派生剪辑选择。
 
 ## 核心规则
@@ -193,7 +193,7 @@ python scripts/series_compiler.py work/series.sqlite work/sources.json work/rela
 
 剧情线、伏笔专辑分别使用 `--storyline GSTL_...` 和 `--thread GTHR_...`。`--query` 仅执行 SQL 词面检索；主题专辑应先从全剧记忆中找出并核实相关剧情线，再按剧情线 ID 编译。
 
-默认只纳入 `PASS` 的实际事件，优先使用已审核高光时间窗；没有高光时才回退到证据/事件时间窗。`--include-unreviewed` 可将未审核候选纳入草稿，但不可直接视为事实或发布版本。默认按 30s/60s/3m/5m 目标时长挑选完整片段，不会截短单个事件凑时长；使用 `--all-events` 保留全部合格匹配事件。目标时长筛选后仍按原集数和原片时间顺序排列。
+默认只纳入 `PASS` 的实际事件，优先使用已审核高光时间窗；没有高光时才回退到证据/事件时间窗。`--include-unreviewed` 可将未审核候选纳入草稿，但不可直接视为事实或发布版本。默认按 30s/60s/2m/3m/5m/8m/10m/15m 目标时长挑选完整片段，不会截短单个事件凑时长；使用 `--all-events` 保留全部合格匹配事件。目标时长筛选后仍按原集数和原片时间顺序排列。
 
 跨集剪辑工作台：
 

@@ -22,7 +22,7 @@ from dossier_v3 import (
     unresolved,
     validate,
 )
-from highlight_engine import generate_highlights, select_project, weighted_score
+from highlight_engine import DIM_KEYS, PRESETS, PRESET_TARGETS, generate_highlights, select_project, weighted_score
 from render_project import build_filter, enabled_clips
 from scene_candidates import cuts_to_segments
 from arc_candidates import generate_arcs, _event_dims
@@ -451,6 +451,43 @@ class DossierTests(unittest.TestCase):
         self.assertEqual(d["story_arcs"][0]["semantic_status"], "HUMAN_CONFIRMED")
         self.assertEqual(validate(d), [])
 
+
+class PresetTiersTest(unittest.TestCase):
+    """档位表是选出片段的边界；加档时容易漏掉权重、前端或编译器里的一份副本。"""
+
+    def test_tiers_cover_thirty_seconds_to_fifteen_minutes(self):
+        expected = {"30s": 30.0, "60s": 60.0, "2m": 120.0, "3m": 180.0, "5m": 300.0, "8m": 480.0, "10m": 600.0, "15m": 900.0}
+        self.assertEqual(PRESET_TARGETS, expected)
+        self.assertEqual(list(PRESETS), list(expected))
+
+    def test_every_tier_has_a_complete_weight_profile(self):
+        for name, cfg in PRESETS.items():
+            self.assertEqual(set(cfg["weights"]), set(DIM_KEYS), name)
+            self.assertAlmostEqual(sum(cfg["weights"].values()), 1.0, places=6, msg=name)
+            self.assertIn(cfg["strategy"], ("energy", "story"), name)
+
+    def test_longer_tiers_lean_on_importance_and_standalone(self):
+        self.assertLess(PRESETS["30s"]["weights"]["importance"], PRESETS["15m"]["weights"]["importance"])
+        self.assertLess(PRESETS["30s"]["weights"]["standalone"], PRESETS["15m"]["weights"]["standalone"])
+        self.assertEqual(PRESETS["2m"]["strategy"], "story")
+
+    def test_series_compiler_uses_the_same_targets(self):
+        import series_compiler
+        self.assertIs(series_compiler.PRESET_TARGETS, PRESET_TARGETS)
+
+    def test_workbench_offers_the_same_tiers(self):
+        import re
+        html = (ROOT / "web" / "workbench.html").read_text(encoding="utf-8")
+        buttons = re.findall(r'data-preset="([0-9a-z]+)"', html)
+        self.assertEqual(buttons, list(PRESETS))
+        for name, cfg in PRESETS.items():
+            marker = f'"{name}":{{target:{int(cfg["target"])},w:{{'
+            at = html.find(marker)
+            self.assertNotEqual(at, -1, name)
+            body_start = at + len(marker)
+            body_end = html.find("}}", body_start)
+            pairs = dict((k, float(v)) for k, v in (item.split(":") for item in html[body_start:body_end].split(",")))
+            self.assertEqual(pairs, cfg["weights"], name)
 
 if __name__ == "__main__":
     unittest.main()

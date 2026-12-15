@@ -30,7 +30,7 @@ button,input,select,textarea{font:inherit}button{color:var(--text);background:#2
     </div>
     <div class="section">
       <h3>智能剪辑预设</h3>
-      <div class="preset"><button data-preset="30s">30秒</button><button data-preset="60s" class="active">60秒</button><button data-preset="3m">3分</button><button data-preset="5m">5分</button></div>
+      <div class="preset"><button data-preset="30s">30秒</button><button data-preset="60s" class="active">60秒</button><button data-preset="2m">2分</button><button data-preset="3m">3分</button><button data-preset="5m">5分</button><button data-preset="8m">8分</button><button data-preset="10m">10分</button><button data-preset="15m">15分</button></div>
       <div class="row" style="margin-top:8px"><button id="autoCandidates" class="grow">生成高光候选</button><button id="makeSequence" class="primary grow">生成序列</button></div>
       <div class="tiny" style="margin-top:7px">候选来自已结构化事件。AI 评分应先写入事件的 highlight_dimensions；缺失时仅使用保守启发式。</div>
     </div>
@@ -73,7 +73,7 @@ button,input,select,textarea{font:inherit}button{color:var(--text);background:#2
 'use strict';
 const $=id=>document.getElementById(id);const clone=x=>JSON.parse(JSON.stringify(x));
 let dossier=null,project=null,videoUrl=null,selectedHighlight=null,tab='highlights',preset='60s',dirty=false,previewIndex=-1;
-const PRESETS={"30s":{target:30,w:{importance:.20,emotion:.18,conflict:.20,twist:.16,suspense:.12,visual:.09,standalone:.05}},"60s":{target:60,w:{importance:.23,emotion:.17,conflict:.17,twist:.15,suspense:.12,visual:.08,standalone:.08}},"3m":{target:180,w:{importance:.28,emotion:.15,conflict:.12,twist:.12,suspense:.10,visual:.08,standalone:.15}},"5m":{target:300,w:{importance:.30,emotion:.14,conflict:.10,twist:.10,suspense:.08,visual:.08,standalone:.20}}};
+const PRESETS={"30s":{target:30,w:{importance:.20,emotion:.18,conflict:.20,twist:.16,suspense:.12,visual:.09,standalone:.05}},"60s":{target:60,w:{importance:.23,emotion:.17,conflict:.17,twist:.15,suspense:.12,visual:.08,standalone:.08}},"2m":{target:120,w:{importance:.26,emotion:.16,conflict:.14,twist:.13,suspense:.11,visual:.08,standalone:.12}},"3m":{target:180,w:{importance:.28,emotion:.15,conflict:.12,twist:.12,suspense:.10,visual:.08,standalone:.15}},"5m":{target:300,w:{importance:.30,emotion:.14,conflict:.10,twist:.10,suspense:.08,visual:.08,standalone:.20}},"8m":{target:480,w:{importance:.31,emotion:.13,conflict:.09,twist:.09,suspense:.07,visual:.07,standalone:.24}},"10m":{target:600,w:{importance:.32,emotion:.13,conflict:.08,twist:.08,suspense:.07,visual:.07,standalone:.25}},"15m":{target:900,w:{importance:.33,emotion:.12,conflict:.07,twist:.07,suspense:.06,visual:.06,standalone:.29}}};
 const DIMS=['importance','emotion','conflict','twist','suspense','visual','standalone'];
 const dimCN={importance:'剧情重要',emotion:'情绪',conflict:'冲突',twist:'反转',suspense:'悬念',visual:'画面',standalone:'独立观看'};
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.add('hidden'),2200)}

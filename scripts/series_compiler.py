@@ -14,6 +14,7 @@ from typing import Any
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from series_memory import connect, _json
+from highlight_engine import PRESET_TARGETS
 
 VERSION="3.6.0"
 
@@ -211,7 +212,7 @@ def compile_project(db_path,series_id,selector_type,selector_id,sources_path,out
         if not clips:raise ValueError("没有可剪辑片段。默认只纳入 PASS 事件；如需候选素材请使用 --include-unreviewed。")
         clips=merge_same_source(clips)
         candidate_count=len(clips)
-        target=float(target_sec if target_sec is not None else {"30s":30,"60s":60,"3m":180,"5m":300}.get(preset,300))
+        target=float(target_sec if target_sec is not None else PRESET_TARGETS.get(preset,300))
         total_before=sum(x['end_sec']-x['start_sec'] for x in clips)
         if not all_events and total_before>target:
             ranked=[]
@@ -266,7 +267,7 @@ def main():
     p=argparse.ArgumentParser(description="跨集人物/剧情线/伏笔智能剪辑项目生成器")
     p.add_argument("db");p.add_argument("sources");p.add_argument("output")
     g=p.add_mutually_exclusive_group(required=True);g.add_argument("--character");g.add_argument("--pair",help="两个全剧人物 ID，逗号分隔");g.add_argument("--storyline");g.add_argument("--thread");g.add_argument("--query")
-    p.add_argument("--series-id",required=True);p.add_argument("--preset",choices=["30s","60s","3m","5m"],default="5m");p.add_argument("--target-sec",type=float)
+    p.add_argument("--series-id",required=True);p.add_argument("--preset",choices=list(PRESET_TARGETS),default="5m");p.add_argument("--target-sec",type=float)
     p.add_argument("--before",type=float,default=4);p.add_argument("--after",type=float,default=7);p.add_argument("--include-unreviewed",action="store_true");p.add_argument("--all-events",action="store_true",help="不按目标时长筛选，保留全部匹配的合格事件")
     a=p.parse_args(); st="character" if a.character else "pair" if a.pair else "storyline" if a.storyline else "thread" if a.thread else "query"; sid=a.character or a.pair or a.storyline or a.thread or a.query
     if a.before<0 or a.after<0 or (a.target_sec is not None and a.target_sec<=0):raise SystemExit("时间参数无效")

@@ -26,6 +26,11 @@ PRESETS: dict[str, dict[str, Any]] = {
         "weights": {"importance": .23, "emotion": .17, "conflict": .17, "twist": .15, "suspense": .12, "visual": .08, "standalone": .08},
         "strategy": "energy",
     },
+    "2m": {
+        "target": 120.0,
+        "weights": {"importance": .26, "emotion": .16, "conflict": .14, "twist": .13, "suspense": .11, "visual": .08, "standalone": .12},
+        "strategy": "story",
+    },
     "3m": {
         "target": 180.0,
         "weights": {"importance": .28, "emotion": .15, "conflict": .12, "twist": .12, "suspense": .10, "visual": .08, "standalone": .15},
@@ -36,7 +41,23 @@ PRESETS: dict[str, dict[str, Any]] = {
         "weights": {"importance": .30, "emotion": .14, "conflict": .10, "twist": .10, "suspense": .08, "visual": .08, "standalone": .20},
         "strategy": "story",
     },
+    "8m": {
+        "target": 480.0,
+        "weights": {"importance": .31, "emotion": .13, "conflict": .09, "twist": .09, "suspense": .07, "visual": .07, "standalone": .24},
+        "strategy": "story",
+    },
+    "10m": {
+        "target": 600.0,
+        "weights": {"importance": .32, "emotion": .13, "conflict": .08, "twist": .08, "suspense": .07, "visual": .07, "standalone": .25},
+        "strategy": "story",
+    },
+    "15m": {
+        "target": 900.0,
+        "weights": {"importance": .33, "emotion": .12, "conflict": .07, "twist": .07, "suspense": .06, "visual": .06, "standalone": .29},
+        "strategy": "story",
+    },
 }
+PRESET_TARGETS: dict[str, float] = {name: float(cfg["target"]) for name, cfg in PRESETS.items()}
 
 KEYWORDS = {
     "emotion": [r"哭", r"泪", r"拥抱", r"诀别", r"告白", r"崩溃", r"愤怒", r"悲", r"love", r"cry", r"farewell"],

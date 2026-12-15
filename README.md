@@ -117,7 +117,7 @@ python scripts/highlight_engine.py select work/episode.json work/edit-project.js
 python scripts/render_project.py work/edit-project.json work/highlight.mp4 --video episode.mp4
 ```
 
-预设：`30s / 60s / 3m / 5m`。当前渲染使用硬切 H.264/AAC；高级转场、花字、BGM、自动字幕样式属于后续美化层。
+预设：`30s / 60s / 2m / 3m / 5m / 8m / 10m / 15m`。当前渲染使用硬切 H.264/AAC；高级转场、花字、BGM、自动字幕样式属于后续美化层。
 
 
 ## 全剧跨集记忆（v3.5）
